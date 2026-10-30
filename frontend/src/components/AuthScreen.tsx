@@ -1,0 +1,128 @@
+import { useState } from 'react'
+import type { FormEvent } from 'react'
+import { recipes } from '../data/recipes'
+import Icon from './Icon'
+import Button from './Button'
+
+export default function AuthScreen({
+  onEnter,
+  onGuest,
+}: {
+  onEnter: () => void
+  onGuest: () => void
+}) {
+  const [mode, setMode] = useState<"login" | "signup">("login")
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    onEnter()
+  }
+  return (
+    <main className="relative flex min-h-screen items-center justify-center bg-[var(--paper)] px-5 pb-32 pt-36 text-[var(--ink)]">
+      <header className="fixed inset-0 overflow-hidden">
+        <img
+          src={recipes[0].image}
+          alt="Fresh dishes shared by The Happy Plate community"
+          className="h-full w-full object-cover object-center"
+        />
+        <div className="absolute inset-0 flex items-start justify-center bg-gradient-to-b from-black/65 via-black/35 to-black/70 px-6 pt-8 text-white">
+          <div className="text-center">
+            <div className="flex items-center justify-center gap-4 text-lg font-semibold tracking-[0.14em]">
+              <span className="grid size-14 place-items-center rounded-full bg-white text-stone-900 shadow-lg">
+                <Icon name="chef" size={25} />
+              </span>
+              THE HAPPY PLATE
+            </div>
+            <div className="mt-3 font-serif text-xl text-white/85">
+              Recipes worth gathering around.
+            </div>
+          </div>
+        </div>
+      </header>
+      <section className="relative z-10 flex w-full justify-center">
+        <div className="w-full max-w-lg rounded-[2rem] border border-white/70 bg-[color-mix(in_srgb,var(--surface)_90%,transparent)] p-7 shadow-2xl shadow-black/25 backdrop-blur-xl sm:p-10">
+          <div className="grid grid-cols-2 rounded-full bg-[var(--muted)] p-1">
+            <button
+              onClick={() => setMode("login")}
+              className={`rounded-full px-4 py-2.5 text-sm font-semibold transition ${mode === "login" ? "bg-[var(--surface)] shadow-sm" : "text-[var(--subtle)]"}`}
+            >
+              Sign in
+            </button>
+            <button
+              onClick={() => setMode("signup")}
+              className={`rounded-full px-4 py-2.5 text-sm font-semibold transition ${mode === "signup" ? "bg-[var(--surface)] shadow-sm" : "text-[var(--subtle)]"}`}
+            >
+              Create account
+            </button>
+          </div>
+          <div className="mt-8 text-center font-serif text-4xl">
+            {mode === "login" ? "Welcome back" : "Join the table"}
+          </div>
+          <div className="mt-3 text-center text-[var(--subtle)]">
+            {mode === "login"
+              ? "Sign in to discover and share recipes."
+              : "Create an account and save what inspires you."}
+          </div>
+          <div className="mt-7 grid grid-cols-2 gap-3">
+            <Button variant="secondary" onClick={onEnter} className="w-full">
+              <span className="grid size-5 place-items-center rounded-full bg-white font-bold text-blue-600">G</span>
+              Google
+            </Button>
+            <Button variant="secondary" onClick={onEnter} className="w-full">
+              <span className="grid size-5 place-items-center rounded-full bg-blue-600 font-serif font-bold text-white">f</span>
+              Facebook
+            </Button>
+          </div>
+          <div className="my-6 flex items-center gap-3 text-xs uppercase tracking-wider text-[var(--subtle)]">
+            <span className="h-px flex-1 bg-[var(--line)]" />
+            or continue with email
+            <span className="h-px flex-1 bg-[var(--line)]" />
+          </div>
+          <form onSubmit={submit} className="space-y-5">
+            {mode === "signup" && (
+              <label className="block text-sm font-medium">
+                Your name
+                <input
+                  required
+                  className="mt-2 w-full rounded-2xl border border-[var(--line)] bg-[var(--paper)]/70 px-4 py-3.5 outline-none transition focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/15"
+                  placeholder="Jamie Doe"
+                />
+              </label>
+            )}
+            <label className="block text-sm font-medium">
+              Email address
+              <input
+                required
+                type="email"
+                className="mt-2 w-full rounded-2xl border border-[var(--line)] bg-[var(--paper)]/70 px-4 py-3.5 outline-none transition focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/15"
+                placeholder="you@example.com"
+              />
+            </label>
+            <label className="block text-sm font-medium">
+              <span className="flex items-center justify-between">
+                Password
+                {mode === "login" && <button type="button" className="text-xs font-semibold text-[var(--accent)]">Forgot password?</button>}
+              </span>
+              <input
+                required
+                type="password"
+                className="mt-2 w-full rounded-2xl border border-[var(--line)] bg-[var(--paper)]/70 px-4 py-3.5 outline-none transition focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/15"
+                placeholder="••••••••"
+              />
+            </label>
+            <Button type="submit" className="w-full py-3.5">
+              {mode === "login" ? "Sign in" : "Create account"}
+              <Icon name="arrow" />
+            </Button>
+          </form>
+          <button
+            onClick={onGuest}
+            className="mt-6 flex w-full items-center justify-between rounded-2xl border border-[var(--line)] bg-[var(--paper)]/50 px-5 py-4 text-left transition hover:border-[var(--subtle)]"
+          >
+            <span><span className="block text-sm font-semibold text-[var(--ink)]">Just looking around?</span><span className="mt-0.5 block text-xs text-[var(--subtle)]">Browse recipes without an account</span></span>
+            <Icon name="arrow" size={18} />
+          </button>
+        </div>
+      </section>
+    </main>
+  )
+}
