@@ -6,12 +6,14 @@ export default function Button({
   variant = "primary",
   type = "button",
   className = "",
+  disabled = false,
 }: {
   children: ReactNode
   onClick?: () => void
   variant?: "primary" | "secondary" | "ghost"
   type?: "button" | "submit"
   className?: string
+  disabled?: boolean
 }) {
   const styles = {
     primary: "bg-[var(--ink)] text-[var(--paper)] hover:opacity-85",
@@ -23,7 +25,8 @@ export default function Button({
     <button
       type={type}
       onClick={onClick}
-      className={`inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-semibold transition ${styles[variant]} ${className}`}
+      disabled={disabled}
+      className={`inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${styles[variant]} ${className}`}
     >
       {children}
     </button>
