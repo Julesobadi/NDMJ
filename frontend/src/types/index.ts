@@ -1,5 +1,5 @@
 export type Recipe = {
-  id: number
+  id: number | string
   title: string
   author: string
   initials: string
@@ -11,6 +11,9 @@ export type Recipe = {
   ingredients: Ingredient[]
   steps: string[]
   own?: boolean
+  ingredients?: Ingredient[]
+  instructions?: string
+  visibility?: 'public' | 'private'
 }
 
 export type IconName = "search" | "sun" | "moon" | "plus" | "heart" | "bookmark" | "comment" | "clock" | "sliders" | "chef" | "arrow" | "edit" | "trash" | "upload" | "close" | "star"

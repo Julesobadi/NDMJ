@@ -8,7 +8,7 @@ export default function AuthScreen({
   onEnter,
   onGuest,
 }: {
-  onEnter: () => void
+  onEnter: (userId?: string) => void
   onGuest: () => void
 }) {
   const [mode, setMode] = useState<"login" | "signup">("login")
