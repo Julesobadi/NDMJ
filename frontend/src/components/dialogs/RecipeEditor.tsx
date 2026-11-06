@@ -12,9 +12,11 @@ type Props = {
   saveRecipe: (event: FormEvent<HTMLFormElement>) => void
   ingredients: Ingredient[]
   setIngredients: Dispatch<SetStateAction<Ingredient[]>>
+  error: string | null
+  saving: boolean
 }
 
-export default function RecipeEditor({ setModal, setPreviewScreen, editing, saveRecipe, ingredients, setIngredients }: Props) {
+export default function RecipeEditor({ setModal, setPreviewScreen, editing, saveRecipe, ingredients, setIngredients, error, saving }: Props) {
   return (
 <Modal
           title={editing ? "Update recipe" : "Share a recipe"}
@@ -25,20 +27,23 @@ export default function RecipeEditor({ setModal, setPreviewScreen, editing, save
         >
           <form onSubmit={saveRecipe} className="space-y-5">
             <label className="block text-sm font-semibold">
-              Recipe photo
-              <button
-                type="button"
-                className="mt-2 flex w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-[var(--line)] bg-[var(--surface)] py-8 text-[var(--subtle)]"
-              >
-                <Icon name="upload" />
-                Choose a beautiful photo
-              </button>
+              Recipe photo URL (optional)
+              <input
+                name="recipeImage"
+                type="url"
+                defaultValue={editing?.image}
+                maxLength={2048}
+                placeholder="https://example.com/recipe.jpg"
+                className="mt-2 w-full rounded-2xl border border-[var(--line)] bg-transparent px-4 py-3 outline-none focus:border-[var(--accent)]"
+              />
             </label>
             <label className="block text-sm font-semibold">
               Recipe name
               <input
+                name="recipeName"
                 defaultValue={editing?.title}
                 required
+                maxLength={120}
                 placeholder="e.g. Grandma's lemon cake"
                 className="mt-2 w-full rounded-2xl border border-[var(--line)] bg-transparent px-4 py-3 outline-none focus:border-[var(--accent)]"
               />
@@ -47,7 +52,9 @@ export default function RecipeEditor({ setModal, setPreviewScreen, editing, save
               <label className="block text-sm font-semibold">
                 Category
                 <select
+                  name="category"
                   defaultValue={editing?.category || "Dinner"}
+                  required
                   className="mt-2 w-full rounded-2xl border border-[var(--line)] bg-[var(--paper)] px-4 py-3 outline-none"
                 >
                   <option>Breakfast</option>
@@ -59,8 +66,13 @@ export default function RecipeEditor({ setModal, setPreviewScreen, editing, save
               <label className="block text-sm font-semibold">
                 Prep time
                 <input
-                  defaultValue={editing?.time}
-                  placeholder="30 min"
+                  name="prepTime"
+                  type="number"
+                  min="1"
+                  max="1440"
+                  required
+                  defaultValue={editing ? Number.parseInt(editing.time, 10) : ''}
+                  placeholder="30"
                   className="mt-2 w-full rounded-2xl border border-[var(--line)] bg-transparent px-4 py-3 outline-none"
                 />
               </label>
@@ -80,21 +92,24 @@ export default function RecipeEditor({ setModal, setPreviewScreen, editing, save
                 <div key={index} className="grid grid-cols-[minmax(0,1fr)_5rem_5rem_2.5rem] gap-2">
                   <input
                     value={ingredient.name}
+                    required
                     onChange={(event) => setIngredients((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, name: event.target.value } : item))}
                     placeholder="Ingredient"
                     className="min-w-0 rounded-xl border border-[var(--line)] bg-transparent px-3 py-2.5 text-sm outline-none focus:border-[var(--accent)]"
                   />
                   <input
                     value={ingredient.amount}
+                    required
                     onChange={(event) => setIngredients((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, amount: event.target.value } : item))}
                     type="number"
-                    min="0"
+                    min="0.1"
                     step="0.1"
                     placeholder="Qty"
                     className="min-w-0 rounded-xl border border-[var(--line)] bg-transparent px-3 py-2.5 text-sm outline-none focus:border-[var(--accent)]"
                   />
                   <select
                     value={ingredient.unit}
+                    required
                     onChange={(event) => setIngredients((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, unit: event.target.value } : item))}
                     className="min-w-0 rounded-xl border border-[var(--line)] bg-[var(--paper)] px-2 py-2.5 text-sm outline-none"
                   >
@@ -121,13 +136,22 @@ export default function RecipeEditor({ setModal, setPreviewScreen, editing, save
             <label className="block text-sm font-semibold">
               Instructions
               <textarea
+                name="instructions"
+                defaultValue={editing?.instructions}
+                required
+                maxLength={10000}
                 rows={4}
                 placeholder="Tell us how it's made..."
                 className="mt-2 w-full resize-none rounded-2xl border border-[var(--line)] bg-transparent px-4 py-3 outline-none focus:border-[var(--accent)]"
               />
             </label>
-            <Button type="submit" className="w-full">
-              {editing ? "Save changes" : "Publish recipe"}
+            {error && (
+              <p role="alert" className="rounded-xl bg-red-100 px-4 py-3 text-sm text-red-800">
+                {error}
+              </p>
+            )}
+            <Button type="submit" className="w-full" disabled={saving}>
+              {saving ? 'Saving…' : editing ? "Save changes" : "Publish recipe"}
             </Button>
           </form>
         </Modal>

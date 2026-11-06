@@ -1,0 +1,54 @@
+import type { Ingredient, Recipe } from './types'
+import { recipes } from './data/recipes'
+
+export type ApiRecipe = {
+  _id: string
+  recipeName: string
+  category: string
+  prepTime: number
+  ingredients: { name: string; quantity: number; unit: string }[]
+  instructions: string
+  recipeImage: string
+  visibility: 'public' | 'private'
+  userId: string
+}
+
+export async function apiRequest<T>(
+  path: string,
+  options: RequestInit = {},
+): Promise<T> {
+  const headers = new Headers(options.headers)
+  if (options.body && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json')
+  }
+
+  const response = await fetch(`/api${path}`, { ...options, headers })
+  const body = await response.json() as T & { message?: string }
+  if (!response.ok) {
+    throw new Error(body.message || `Request failed (${response.status})`)
+  }
+  return body
+}
+
+export function toUiRecipe(recipe: ApiRecipe, currentUserId: string | null): Recipe {
+  const ownerName = recipe.userId === currentUserId ? 'You' : 'Home cook'
+  return {
+    id: recipe._id,
+    title: recipe.recipeName,
+    author: ownerName,
+    initials: ownerName === 'You' ? 'JD' : 'HC',
+    category: recipe.category,
+    time: `${recipe.prepTime} min`,
+    likes: 0,
+    comments: 0,
+    image: recipe.recipeImage || recipes[0].image,
+    own: recipe.userId === currentUserId,
+    ingredients: recipe.ingredients.map((ingredient): Ingredient => ({
+      name: ingredient.name,
+      amount: String(ingredient.quantity),
+      unit: ingredient.unit,
+    })),
+    instructions: recipe.instructions,
+    visibility: recipe.visibility,
+  }
+}
