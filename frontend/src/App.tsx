@@ -1,10 +1,12 @@
 import ProfileDialog from './components/dialogs/ProfileDialog'
 import RecipeReviews from './components/dialogs/RecipeReviews'
 import RecipeEditor from './components/dialogs/RecipeEditor'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
-import type { Recipe, PreviewScreen } from './types'
+import type { Ingredient, Recipe, PreviewScreen } from './types'
 import { recipes } from './data/recipes'
+import { apiRequest, toUiRecipe } from './api'
+import type { ApiRecipe } from './api'
 import Icon from './components/Icon'
 import Button from './components/Button'
 import IconButton from './components/IconButton'
@@ -14,16 +16,20 @@ import AdminPage from './components/AdminPage'
 
 export default function App() {
   const [viewer, setViewer] = useState<
-  "signedOut" | "member" | "guest" | "admin"
->("guest")
+    "signedOut" | "member" | "guest" | "admin"
+  >("guest")
 
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null)
   const [dark, setDark] = useState(false)
   const [category, setCategory] = useState("All recipes")
   const [timeFilter, setTimeFilter] = useState("Any time")
   const [query, setQuery] = useState("")
-  const [liked, setLiked] = useState<number[]>([])
-  const [saved, setSaved] = useState<number[]>([])
+  const [liked, setLiked] = useState<(number | string)[]>([])
+  const [saved, setSaved] = useState<(number | string)[]>([])
   const [items, setItems] = useState(recipes)
+  const [recipeError, setRecipeError] = useState<string | null>(null)
+  const [editorError, setEditorError] = useState<string | null>(null)
+  const [savingRecipe, setSavingRecipe] = useState(false)
   const [modal, setModal] = useState<"recipe" | "comment" | "profile" | null>(
     null,
   )
@@ -33,11 +39,38 @@ export default function App() {
     "Made this last night and everyone asked for seconds!",
   )
   const [rating, setRating] = useState(5)
-  const [ingredients, setIngredients] = useState([
+  const [ingredients, setIngredients] = useState<Ingredient[]>([
     { name: "", amount: "", unit: "g" },
   ])
   const [previewScreen, setPreviewScreen] =
     useState<PreviewScreen>("login")
+
+  useEffect(() => {
+    let active = true
+    const query = currentUserId
+      ? `?userId=${encodeURIComponent(currentUserId)}`
+      : ''
+
+    apiRequest<{ recipes: ApiRecipe[] }>(`/recipes${query}`)
+      .then(({ recipes: savedRecipes }) => {
+        if (active) {
+          setItems([
+            ...savedRecipes.map((recipe) => toUiRecipe(recipe, currentUserId)),
+            ...recipes,
+          ])
+          setRecipeError(null)
+        }
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setRecipeError(error instanceof Error ? error.message : 'Could not load saved recipes')
+        }
+      })
+
+    return () => {
+      active = false
+    }
+  }, [currentUserId])
 
   const shown = useMemo(
     () =>
@@ -70,11 +103,13 @@ export default function App() {
     setPreviewScreen(screen)
     setEditing(null)
     if (screen === "login") {
+      setCurrentUserId(null)
       setModal(null)
       setViewer("signedOut")
       return
     }
     if (screen === "guest") {
+      setCurrentUserId(null)
       setModal(null)
       setCategory("All recipes")
       setViewer("guest")
@@ -102,7 +137,10 @@ if (viewer === "admin") {
     return (
       <>
         <AuthScreen
-          onEnter={() => showScreen("index")}
+          onEnter={(userId) => {
+            setCurrentUserId(userId || null)
+            showScreen("index")
+          }}
           onGuest={() => showScreen("guest")}
           onAdmin={() => setViewer("admin")}
         />
@@ -113,26 +151,81 @@ if (viewer === "admin") {
   const isGuest = viewer === "guest"
   const openEditor = (recipe?: Recipe) => {
     setEditing(recipe || null)
+    setIngredients(recipe?.ingredients?.length
+      ? recipe.ingredients
+      : [{ name: "", amount: "", unit: "g" }])
+    setEditorError(null)
     setModal("recipe")
     setPreviewScreen("recipe")
   }
 
-  const saveRecipe = (event: FormEvent<HTMLFormElement>) => {
+  const saveRecipe = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (!editing) {
-      setItems([
-        {
-          ...recipes[1],
-          id: Date.now(),
-          title: "My newest kitchen creation",
-          likes: 0,
-          comments: 0,
-        },
-        ...items,
-      ])
+    if (!currentUserId) {
+      setEditorError('Recipe saving needs the logged-in user ID. Connect the login result to AuthScreen.onEnter(userId).')
+      return
     }
-    setModal(null)
-    setPreviewScreen("index")
+
+    const formData = new FormData(event.currentTarget)
+    const data = {
+      recipeName: String(formData.get('recipeName') || ''),
+      category: String(formData.get('category') || ''),
+      prepTime: Number(formData.get('prepTime')),
+      recipeImage: String(formData.get('recipeImage') || ''),
+      instructions: String(formData.get('instructions') || ''),
+      ingredients: ingredients.map((ingredient) => ({
+        name: ingredient.name,
+        quantity: Number(ingredient.amount),
+        unit: ingredient.unit,
+      })),
+      visibility: editing?.visibility || 'public',
+      userId: currentUserId,
+    }
+    const isSavedRecipe = typeof editing?.id === 'string'
+
+    setSavingRecipe(true)
+    setEditorError(null)
+    try {
+      const path = isSavedRecipe ? `/recipes/${editing.id}` : '/recipes'
+      const result = await apiRequest<{ recipe: ApiRecipe }>(path, {
+        method: isSavedRecipe ? 'PUT' : 'POST',
+        body: JSON.stringify(data),
+      })
+      const savedRecipe = toUiRecipe(result.recipe, currentUserId)
+      setItems((current) => [
+        savedRecipe,
+        ...current.filter((recipe) => recipe.id !== savedRecipe.id),
+      ])
+      setModal(null)
+      setPreviewScreen('index')
+      setRecipeError(null)
+    } catch (error) {
+      setEditorError(error instanceof Error ? error.message : 'Could not save recipe')
+    } finally {
+      setSavingRecipe(false)
+    }
+  }
+
+  const deleteRecipe = async (recipe: Recipe) => {
+    if (typeof recipe.id !== 'string') {
+      setItems((current) => current.filter((item) => item.id !== recipe.id))
+      return
+    }
+    if (!currentUserId) {
+      setRecipeError('Recipe deletion needs the logged-in user ID.')
+      return
+    }
+
+    try {
+      await apiRequest<{ message: string }>(`/recipes/${recipe.id}`, {
+        method: 'DELETE',
+        body: JSON.stringify({ userId: currentUserId }),
+      })
+      setItems((current) => current.filter((item) => item.id !== recipe.id))
+      setRecipeError(null)
+    } catch (error) {
+      setRecipeError(error instanceof Error ? error.message : 'Could not delete recipe')
+    }
   }
 
   return (
@@ -209,6 +302,11 @@ if (viewer === "admin") {
               <div className="mt-4 text-lg text-[var(--subtle)]">
                 Fresh ideas from home cooks, curated for your table.
               </div>
+              {recipeError && (
+                <p role="status" className="mt-4 rounded-xl bg-amber-100 px-4 py-3 text-sm text-amber-900">
+                  {recipeError}
+                </p>
+              )}
             </div>
             <div className="flex items-center gap-3">
               <IconButton icon="sliders" label="Filter recipes" />
@@ -291,11 +389,7 @@ if (viewer === "admin") {
                     setPreviewScreen("comments")
                   }}
                   onEdit={() => openEditor(recipe)}
-                  onDelete={() =>
-                    setItems((current) =>
-                      current.filter((item) => item.id !== recipe.id),
-                    )
-                  }
+                  onDelete={() => { void deleteRecipe(recipe) }}
                 />
               ))}
             </div>
@@ -329,6 +423,8 @@ if (viewer === "admin") {
           saveRecipe={saveRecipe}
           ingredients={ingredients}
           setIngredients={setIngredients}
+          error={editorError}
+          saving={savingRecipe}
         />
       )}
       {modal === "comment" && (

@@ -9,7 +9,7 @@ export default function AuthScreen({
   onGuest,
   onAdmin,
 }: {
-  onEnter: () => void
+  onEnter: (userId?: string) => void
   onGuest: () => void
   onAdmin: () => void
 }) {

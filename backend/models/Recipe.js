@@ -12,7 +12,7 @@ const recipeSchema = new mongoose.Schema({
     instructions: { type: String, required: true, trim: true },
     recipeImage: { type: String, default: '' },
     visibility: { type: String, enum: ['public', 'private'], default: 'public' },
-    userid: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true } // Reference to the User model
+    userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true } // Filled from the authenticated user when login is implemented
 },
 {
     timestamps: true
