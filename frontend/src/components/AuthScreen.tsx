@@ -7,9 +7,11 @@ import Button from './Button'
 export default function AuthScreen({
   onEnter,
   onGuest,
+  onAdmin,
 }: {
   onEnter: () => void
   onGuest: () => void
+  onAdmin: () => void
 }) {
   const [mode, setMode] = useState<"login" | "signup">("login")
   const submit = (event: FormEvent) => {
@@ -121,6 +123,13 @@ export default function AuthScreen({
             <span><span className="block text-sm font-semibold text-[var(--ink)]">Just looking around?</span><span className="mt-0.5 block text-xs text-[var(--subtle)]">Browse recipes without an account</span></span>
             <Icon name="arrow" size={18} />
           </button>
+          <Button
+            variant="secondary"
+            onClick={onAdmin}
+            className="mt-4 w-full"
+          >
+            Admin
+          </Button>
         </div>
       </section>
     </main>
