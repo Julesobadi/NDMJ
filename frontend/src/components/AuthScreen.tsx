@@ -12,10 +12,40 @@ export default function AuthScreen({
   onGuest: () => void
 }) {
   const [mode, setMode] = useState<"login" | "signup">("login")
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    onEnter()
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+  event.preventDefault()
+
+  if (mode !== 'signup') {
+    alert('Sign-in is not connected yet.')
+    return
   }
+
+  const form = new FormData(event.currentTarget)
+
+  try {
+    const response = await fetch('/api/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: form.get('name'),
+        email: form.get('email'),
+        password: form.get('password'),
+      }),
+    })
+
+    const result = await response.json()
+
+    if (!response.ok) {
+      alert(result.error || 'Could not create your account.')
+      return
+    }
+
+    alert(result.message)
+    setMode('login')
+  } catch {
+    alert('Could not reach the backend. Check that it is running.')
+  }
+}
   return (
     <main className="relative flex min-h-screen items-center justify-center bg-[var(--paper)] px-5 pb-32 pt-36 text-[var(--ink)]">
       <header className="fixed inset-0 overflow-hidden">
@@ -83,8 +113,8 @@ export default function AuthScreen({
                 Your name
                 <input
                   required
+                  name="name"
                   className="mt-2 w-full rounded-2xl border border-[var(--line)] bg-[var(--paper)]/70 px-4 py-3.5 outline-none transition focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/15"
-                  placeholder="Jamie Doe"
                 />
               </label>
             )}
@@ -92,9 +122,9 @@ export default function AuthScreen({
               Email address
               <input
                 required
+                name="email"
                 type="email"
                 className="mt-2 w-full rounded-2xl border border-[var(--line)] bg-[var(--paper)]/70 px-4 py-3.5 outline-none transition focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/15"
-                placeholder="you@example.com"
               />
             </label>
             <label className="block text-sm font-medium">
@@ -105,8 +135,8 @@ export default function AuthScreen({
               <input
                 required
                 type="password"
+                name="password"
                 className="mt-2 w-full rounded-2xl border border-[var(--line)] bg-[var(--paper)]/70 px-4 py-3.5 outline-none transition focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/15"
-                placeholder="••••••••"
               />
             </label>
             <Button type="submit" className="w-full py-3.5">
