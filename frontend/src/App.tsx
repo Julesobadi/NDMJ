@@ -12,11 +12,13 @@ import Button from './components/Button'
 import IconButton from './components/IconButton'
 import AuthScreen from './components/AuthScreen'
 import RecipeCard from './components/RecipeCard'
+import AdminPage from './components/AdminPage'
 
 export default function App() {
-  const [viewer, setViewer] = useState<"signedOut" | "member" | "guest">(
-    "signedOut",
-  )
+  const [viewer, setViewer] = useState<
+    "signedOut" | "member" | "guest" | "admin"
+  >("guest")
+
   const [currentUserId, setCurrentUserId] = useState<string | null>(null)
   const [dark, setDark] = useState(false)
   const [category, setCategory] = useState("All recipes")
@@ -124,6 +126,12 @@ export default function App() {
             : "comment",
     )
   }
+  
+if (viewer === "admin") {
+  return (
+    <AdminPage onSignOut={() => setViewer("guest")} />
+  )
+}
 
   if (viewer === "signedOut") {
     return (
@@ -134,13 +142,13 @@ export default function App() {
             showScreen("index")
           }}
           onGuest={() => showScreen("guest")}
+          onAdmin={() => setViewer("admin")}
         />
       </>
     )
   }
 
   const isGuest = viewer === "guest"
-
   const openEditor = (recipe?: Recipe) => {
     setEditing(recipe || null)
     setIngredients(recipe?.ingredients?.length
@@ -265,6 +273,7 @@ export default function App() {
                   <Icon name="plus" size={18} />
                   Share recipe
                 </Button>
+
                 <button
                   onClick={() => {
                     setModal("profile")
@@ -277,6 +286,7 @@ export default function App() {
                 </button>
               </>
             )}
+
           </div>
         </header>
 

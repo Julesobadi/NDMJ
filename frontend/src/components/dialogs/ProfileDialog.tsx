@@ -8,7 +8,7 @@ import Button from '../Button'
 type Props = {
   setModal: Dispatch<SetStateAction<"recipe" | "comment" | "profile" | null>>
   setPreviewScreen: Dispatch<SetStateAction<PreviewScreen>>
-  setViewer: Dispatch<SetStateAction<"signedOut" | "member" | "guest">>
+  setViewer: Dispatch<SetStateAction<"signedOut" | "member" | "guest" | "admin">>
 }
 
 export default function ProfileDialog({ setModal, setPreviewScreen, setViewer }: Props) {
