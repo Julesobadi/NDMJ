@@ -8,6 +8,8 @@ export type Recipe = {
   likes: number
   comments: number
   image: string
+  ingredients: Ingredient[]
+  steps: string[]
   own?: boolean
   ingredients?: Ingredient[]
   instructions?: string
