@@ -22,10 +22,14 @@ export async function apiRequest<T>(
     headers.set('Content-Type', 'application/json')
   }
 
-  const response = await fetch(`/api${path}`, { ...options, headers })
-  const body = await response.json() as T & { message?: string }
+  const response = await fetch(`/api${path}`, {
+    ...options,
+    headers,
+    credentials: options.credentials ?? 'include',
+  })
+  const body = await response.json() as T & { message?: string; error?: string }
   if (!response.ok) {
-    throw new Error(body.message || `Request failed (${response.status})`)
+    throw new Error(body.message || body.error || `Request failed (${response.status})`)
   }
   return body
 }
@@ -48,6 +52,7 @@ export function toUiRecipe(recipe: ApiRecipe, currentUserId: string | null): Rec
       amount: String(ingredient.quantity),
       unit: ingredient.unit,
     })),
+    steps: recipe.instructions.split(/\r?\n/).map((step) => step.trim()).filter(Boolean),
     instructions: recipe.instructions,
     visibility: recipe.visibility,
   }

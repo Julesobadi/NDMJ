@@ -47,11 +47,31 @@ export default function App() {
 
   useEffect(() => {
     let active = true
-    const query = currentUserId
-      ? `?userId=${encodeURIComponent(currentUserId)}`
-      : ''
 
-    apiRequest<{ recipes: ApiRecipe[] }>(`/recipes${query}`)
+    fetch('/api/auth/me', { credentials: 'include' })
+      .then(async (response) => {
+        if (!response.ok) return
+        const { user } = await response.json() as { user: { id: string } }
+        if (active) {
+          setCurrentUserId(user.id)
+          setViewer('member')
+        }
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          console.error('Could not restore the login session:', error)
+        }
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
+
+  useEffect(() => {
+    let active = true
+
+    apiRequest<{ recipes: ApiRecipe[] }>('/recipes')
       .then(({ recipes: savedRecipes }) => {
         if (active) {
           setItems([
@@ -162,7 +182,7 @@ if (viewer === "admin") {
   const saveRecipe = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!currentUserId) {
-      setEditorError('Recipe saving needs the logged-in user ID. Connect the login result to AuthScreen.onEnter(userId).')
+      setEditorError('Please sign in before saving a recipe.')
       return
     }
 
@@ -179,7 +199,6 @@ if (viewer === "admin") {
         unit: ingredient.unit,
       })),
       visibility: editing?.visibility || 'public',
-      userId: currentUserId,
     }
     const isSavedRecipe = typeof editing?.id === 'string'
 
@@ -219,12 +238,21 @@ if (viewer === "admin") {
     try {
       await apiRequest<{ message: string }>(`/recipes/${recipe.id}`, {
         method: 'DELETE',
-        body: JSON.stringify({ userId: currentUserId }),
       })
       setItems((current) => current.filter((item) => item.id !== recipe.id))
       setRecipeError(null)
     } catch (error) {
       setRecipeError(error instanceof Error ? error.message : 'Could not delete recipe')
+    }
+  }
+
+  const signOut = async () => {
+    try {
+      await apiRequest<{ message: string }>('/auth/logout', { method: 'POST' })
+      setCurrentUserId(null)
+      showScreen('login')
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'Could not sign out')
     }
   }
 
@@ -443,7 +471,7 @@ if (viewer === "admin") {
         <ProfileDialog
           setModal={setModal}
           setPreviewScreen={setPreviewScreen}
-          setViewer={setViewer}
+          onSignOut={() => { void signOut() }}
         />
       )}
     </div>

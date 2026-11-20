@@ -63,4 +63,75 @@ router.post('/register', async (req, res) => {
   }
 })
 
+router.post('/login', async (req, res) => {
+  const { email, password } = req.body ?? {}
+  if (
+    typeof email !== 'string' ||
+    typeof password !== 'string' ||
+    !email.trim() ||
+    !password
+  ) {
+    return res.status(400).json({
+      error: 'Email and password are required.',
+    })
+  }
+
+  try {
+    const user = await User.findOne({
+      email: email.trim().toLowerCase(),
+    }).select('+passwordHash')
+
+    if (!user || !await bcrypt.compare(password, user.passwordHash)) {
+      return res.status(401).json({
+        error: 'Email or password is incorrect.',
+      })
+    }
+
+    await new Promise((resolve, reject) => {
+      req.session.regenerate((error) => {
+        if (error) reject(error)
+        else resolve()
+      })
+    })
+
+    req.session.user = {
+      id: user._id.toString(),
+      name: user.name,
+      email: user.email,
+    }
+
+    await new Promise((resolve, reject) => {
+      req.session.save((error) => {
+        if (error) reject(error)
+        else resolve()
+      })
+    })
+
+    return res.json({ user: req.session.user })
+  } catch (error) {
+    console.error('Login failed:', error.message)
+    return res.status(500).json({
+      error: 'Unable to sign in.',
+    })
+  }
+})
+
+router.get('/me', (req, res) => {
+  if (!req.session.user) {
+    return res.status(401).json({ error: 'Not signed in.' })
+  }
+  return res.json({ user: req.session.user })
+})
+
+router.post('/logout', (req, res) => {
+  req.session.destroy((error) => {
+    if (error) {
+      console.error('Logout failed:', error.message)
+      return res.status(500).json({ error: 'Unable to sign out.' })
+    }
+    res.clearCookie('connect.sid', { path: '/' })
+    return res.json({ message: 'Signed out.' })
+  })
+})
+
 export default router
