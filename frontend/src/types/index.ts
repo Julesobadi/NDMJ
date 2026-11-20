@@ -13,6 +13,7 @@ export type Recipe = {
   own?: boolean
   instructions?: string
   visibility?: 'public' | 'private'
+  commentsList?: RecipeComment[]
 }
 
 export type IconName = "search" | "sun" | "moon" | "plus" | "heart" | "bookmark" | "comment" | "clock" | "sliders" | "chef" | "arrow" | "edit" | "trash" | "upload" | "close" | "star"
@@ -27,3 +28,12 @@ export type PreviewScreen =
   | "comments"
 
 export type Ingredient = { name: string; amount: string; unit: string }
+
+export type RecipeComment = {
+  id: string
+  userId: string
+  text: string
+  rating: number
+  createdAt?: string
+  updatedAt?: string
+}
