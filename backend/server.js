@@ -4,6 +4,7 @@ import mongoose from 'mongoose'
 import { fileURLToPath } from 'node:url'
 import recipeRoutes from './routes/recipeRoutes.js'
 import authRoutes from './routes/authRoutes.js'
+import adminRoutes from './routes/AdminRoutes.js'
 
 dotenv.config({ path: fileURLToPath(new URL('./.env', import.meta.url)) })
 
@@ -12,6 +13,7 @@ const port = process.env.PORT || 3000
 
 app.use(express.json())
 app.use('/api/auth', authRoutes)
+app.use('/api/admin', adminRoutes)
 
 app.get('/api/health', (req, res) => {
   res.json({

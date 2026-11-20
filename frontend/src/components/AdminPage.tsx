@@ -1,16 +1,34 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { IconName } from '../types'
 import Icon from './Icon'
 import Button from './Button'
 import IconButton from './IconButton'
 
 // Adapted from the AdminScreen generated in the group's Figma Make project.
-// Dashboard information and management buttons are placeholders.
 
 export default function AdminPage({ onSignOut }: { onSignOut: () => void }) {
   const [dark, setDark] = useState(false)
+  const [totalUsers, setTotalUsers] = useState<number | null>(null)
+  const [totalRecipes, setTotalRecipes] = useState<number | null>(null)
+  const [error, setError] = useState('')
   const onToggleTheme = () => setDark(!dark)
   const onBackToLogin = onSignOut
+
+    useEffect(() => {
+    fetch('/api/admin/dashboard')
+      .then(response => {
+        if (!response.ok) {
+          throw new Error('Could not load dashboard')
+        }
+        return response.json()
+      })
+      .then(data => {
+        setTotalUsers(data.totalUsers)
+        setTotalRecipes(data.totalRecipes)
+      })
+      .catch(error => setError(error.message))
+  }, [])
+
   const stats: {
     label: string
     value: string
@@ -20,14 +38,14 @@ export default function AdminPage({ onSignOut }: { onSignOut: () => void }) {
   }[] = [
     {
       label: "Total recipes",
-      value: "1,248",
+      value: totalRecipes?.toLocaleString() ?? "—",
       note: "32 added this month",
       icon: "chef",
       tone: "bg-[var(--sage)] text-stone-800",
     },
     {
       label: "Registered users",
-      value: "8,942",
+      value: totalUsers?.toLocaleString() ?? "—",
       note: "184 joined this month",
       icon: "star",
       tone: "bg-[#d8e1e8] text-stone-800",
