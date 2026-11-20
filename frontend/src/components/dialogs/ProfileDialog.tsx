@@ -8,10 +8,10 @@ import Button from '../Button'
 type Props = {
   setModal: Dispatch<SetStateAction<"recipe" | "comment" | "profile" | null>>
   setPreviewScreen: Dispatch<SetStateAction<PreviewScreen>>
-  setViewer: Dispatch<SetStateAction<"signedOut" | "member" | "guest" | "admin">>
+  onSignOut: () => void
 }
 
-export default function ProfileDialog({ setModal, setPreviewScreen, setViewer }: Props) {
+export default function ProfileDialog({ setModal, setPreviewScreen, onSignOut }: Props) {
   return (
 <Modal
           title="Your profile"
@@ -40,11 +40,7 @@ export default function ProfileDialog({ setModal, setPreviewScreen, setViewer }:
               </Button>
               <Button
                 variant="ghost"
-                onClick={() => {
-                  setModal(null)
-                  setViewer("signedOut")
-                  setPreviewScreen("login")
-                }}
+                onClick={onSignOut}
               >
                 Sign out
               </Button>

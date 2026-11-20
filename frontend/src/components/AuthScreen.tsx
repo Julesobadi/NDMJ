@@ -9,45 +9,59 @@ export default function AuthScreen({
   onGuest,
   onAdmin,
 }: {
-  onEnter: (userId?: string) => void
+  onEnter: (userId: string) => void
   onGuest: () => void
   onAdmin: () => void
 }) {
   const [mode, setMode] = useState<"login" | "signup">("login")
+  const [formError, setFormError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+
   const submit = async (event: FormEvent<HTMLFormElement>) => {
-  event.preventDefault()
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    setFormError(null)
+    setNotice(null)
+    setSubmitting(true)
 
-  if (mode !== 'signup') {
-    alert('Sign-in is not connected yet.')
-    return
-  }
+    try {
+      const response = await fetch(`/api/auth/${mode === 'signup' ? 'register' : 'login'}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          name: form.get('name'),
+          email: form.get('email'),
+          password: form.get('password'),
+        }),
+      })
+      const result = await response.json() as {
+        error?: string
+        message?: string
+        user?: { id: string }
+      }
 
-  const form = new FormData(event.currentTarget)
+      if (!response.ok) {
+        throw new Error(result.error || result.message || 'Authentication failed.')
+      }
 
-  try {
-    const response = await fetch('/api/auth/register', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        name: form.get('name'),
-        email: form.get('email'),
-        password: form.get('password'),
-      }),
-    })
+      if (mode === 'signup') {
+        setNotice(result.message || 'Account created. You can now sign in.')
+        setMode('login')
+        return
+      }
 
-    const result = await response.json()
-
-    if (!response.ok) {
-      alert(result.error || 'Could not create your account.')
-      return
+      if (!result.user?.id) {
+        throw new Error('Login response did not include a user ID.')
+      }
+      onEnter(result.user.id)
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : 'Could not reach the backend.')
+    } finally {
+      setSubmitting(false)
     }
-
-    alert(result.message)
-    setMode('login')
-  } catch {
-    alert('Could not reach the backend. Check that it is running.')
   }
-}
   return (
     <main className="relative flex min-h-screen items-center justify-center bg-[var(--paper)] px-5 pb-32 pt-36 text-[var(--ink)]">
       <header className="fixed inset-0 overflow-hidden">
@@ -95,11 +109,11 @@ export default function AuthScreen({
               : "Create an account and save what inspires you."}
           </div>
           <div className="mt-7 grid grid-cols-2 gap-3">
-            <Button variant="secondary" onClick={onEnter} className="w-full">
+            <Button variant="secondary" disabled className="w-full">
               <span className="grid size-5 place-items-center rounded-full bg-white font-bold text-blue-600">G</span>
               Google
             </Button>
-            <Button variant="secondary" onClick={onEnter} className="w-full">
+            <Button variant="secondary" disabled className="w-full">
               <span className="grid size-5 place-items-center rounded-full bg-blue-600 font-serif font-bold text-white">f</span>
               Facebook
             </Button>
@@ -116,6 +130,7 @@ export default function AuthScreen({
                 <input
                   required
                   name="name"
+                  autoComplete="name"
                   className="mt-2 w-full rounded-2xl border border-[var(--line)] bg-[var(--paper)]/70 px-4 py-3.5 outline-none transition focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/15"
                 />
               </label>
@@ -126,6 +141,7 @@ export default function AuthScreen({
                 required
                 name="email"
                 type="email"
+                autoComplete="email"
                 className="mt-2 w-full rounded-2xl border border-[var(--line)] bg-[var(--paper)]/70 px-4 py-3.5 outline-none transition focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/15"
               />
             </label>
@@ -138,11 +154,19 @@ export default function AuthScreen({
                 required
                 type="password"
                 name="password"
+                minLength={mode === 'signup' ? 8 : undefined}
+                autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
                 className="mt-2 w-full rounded-2xl border border-[var(--line)] bg-[var(--paper)]/70 px-4 py-3.5 outline-none transition focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/15"
               />
             </label>
+            {formError && <p role="alert" className="text-sm text-red-700">{formError}</p>}
+            {notice && <p role="status" className="text-sm text-green-800">{notice}</p>}
             <Button type="submit" className="w-full py-3.5">
-              {mode === "login" ? "Sign in" : "Create account"}
+              {submitting
+                ? "Please wait..."
+                : mode === "login"
+                  ? "Sign in"
+                  : "Create account"}
               <Icon name="arrow" />
             </Button>
           </form>

@@ -1,6 +1,7 @@
 import express from 'express'
 import mongoose from 'mongoose'
 import Recipe from '../models/Recipe.js'
+import authGuard from '../../middleware/auth.mjs'
 
 const router = express.Router()
 const categories = new Set(['Breakfast', 'Lunch', 'Dinner', 'Snack'])
@@ -89,12 +90,8 @@ function validateRecipe(body) {
 }
 
 router.get('/', async (req, res) => {
-  const { userId } = req.query
-  if (userId !== undefined && !isObjectId(userId)) {
-    return res.status(400).json({ message: 'A valid userId is required' })
-  }
-
   try {
+    const userId = req.session?.user?.id
     const filter = userId
       ? { $or: [{ visibility: 'public' }, { userId }] }
       : { visibility: 'public' }
@@ -108,12 +105,8 @@ router.get('/', async (req, res) => {
   }
 })
 
-router.post('/', async (req, res) => {
-  const { userId } = req.body ?? {}
-  if (!isObjectId(userId)) {
-    return res.status(400).json({ message: 'A valid userId is required' })
-  }
-
+router.post('/', authGuard, async (req, res) => {
+  const userId = req.session.user.id
   const result = validateRecipe(req.body)
   if (result.error) {
     return res.status(400).json({ message: result.error })
@@ -131,10 +124,10 @@ router.post('/', async (req, res) => {
   }
 })
 
-router.put('/:id', async (req, res) => {
-  const { userId } = req.body ?? {}
-  if (!isObjectId(req.params.id) || !isObjectId(userId)) {
-    return res.status(400).json({ message: 'Valid recipe and user IDs are required' })
+router.put('/:id', authGuard, async (req, res) => {
+  const userId = req.session.user.id
+  if (!isObjectId(req.params.id)) {
+    return res.status(400).json({ message: 'A valid recipe ID is required' })
   }
 
   const result = validateRecipe(req.body)
@@ -158,10 +151,10 @@ router.put('/:id', async (req, res) => {
   }
 })
 
-router.delete('/:id', async (req, res) => {
-  const { userId } = req.body ?? {}
-  if (!isObjectId(req.params.id) || !isObjectId(userId)) {
-    return res.status(400).json({ message: 'Valid recipe and user IDs are required' })
+router.delete('/:id', authGuard, async (req, res) => {
+  const userId = req.session.user.id
+  if (!isObjectId(req.params.id)) {
+    return res.status(400).json({ message: 'A valid recipe ID is required' })
   }
 
   try {

@@ -11,7 +11,6 @@ export type Recipe = {
   ingredients: Ingredient[]
   steps: string[]
   own?: boolean
-  ingredients?: Ingredient[]
   instructions?: string
   visibility?: 'public' | 'private'
 }
