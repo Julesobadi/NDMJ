@@ -98,7 +98,7 @@ export default function RecipeCard({
                   }`}
                 >
                   <Icon name="heart" size={18} />
-                  <span>{recipe.likes + (liked ? 1 : 0)}</span>
+                  <span>{recipe.likes}</span>
                 </button>
                 <button
                   onClick={onComment}
