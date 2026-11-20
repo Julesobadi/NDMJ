@@ -23,6 +23,7 @@ export type PreviewScreen =
   | "index"
   | "profile"
   | "recipe"
+  | "details"
   | "comments"
 
 export type Ingredient = { name: string; amount: string; unit: string }

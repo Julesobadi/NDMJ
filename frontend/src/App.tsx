@@ -12,6 +12,7 @@ import Button from './components/Button'
 import IconButton from './components/IconButton'
 import AuthScreen from './components/AuthScreen'
 import RecipeCard from './components/RecipeCard'
+import RecipeDetails from './components/RecipeDetails'
 import AdminPage from './components/AdminPage'
 
 export default function App() {
@@ -34,6 +35,7 @@ export default function App() {
     null,
   )
   const [editing, setEditing] = useState<Recipe | null>(null)
+  const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null)
   const [editingComment, setEditingComment] = useState(false)
   const [commentText, setCommentText] = useState(
     "Made this last night and everyone asked for seconds!",
@@ -256,6 +258,22 @@ if (viewer === "admin") {
     }
   }
 
+  if (previewScreen === "details" && selectedRecipe) {
+    return (
+      <div className={dark ? "dark" : ""}>
+        <main className="min-h-screen bg-[var(--paper)] text-[var(--ink)]">
+          <RecipeDetails
+            recipe={selectedRecipe}
+            onBack={() => {
+              setSelectedRecipe(null)
+              setPreviewScreen("index")
+            }}
+          />
+        </main>
+      </div>
+    )
+  }
+
   return (
     <div className={dark ? "dark" : ""}>
       <main className="min-h-screen bg-[var(--paper)] text-[var(--ink)] transition-colors">
@@ -415,6 +433,10 @@ if (viewer === "admin") {
                   onComment={() => {
                     setModal("comment")
                     setPreviewScreen("comments")
+                  }}
+                  onOpen={() => {
+                    setSelectedRecipe(recipe)
+                    setPreviewScreen("details")
                   }}
                   onEdit={() => openEditor(recipe)}
                   onDelete={() => { void deleteRecipe(recipe) }}

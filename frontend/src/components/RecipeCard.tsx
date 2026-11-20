@@ -12,6 +12,7 @@ export default function RecipeCard({
   onComment,
   onEdit,
   onDelete,
+  onOpen,
 }: {
   recipe: Recipe
   liked: boolean
@@ -22,18 +23,26 @@ export default function RecipeCard({
   onComment: () => void
   onEdit: () => void
   onDelete: () => void
+  onOpen: () => void
 }) {
   return (
     <article className="group overflow-hidden rounded-[1.75rem] border border-[var(--line)] bg-[var(--surface)] transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-black/5">
       <div className="relative aspect-[4/3] overflow-hidden">
-        <img
-          src={recipe.image}
-          alt={recipe.title}
-          className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
-        />
-        <div className="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1.5 text-xs font-semibold text-stone-800 backdrop-blur">
-          {recipe.category}
-        </div>
+        <button
+          type="button"
+          onClick={onOpen}
+          className="block h-full w-full text-left"
+          aria-label={`Open ${recipe.title}`}
+        >
+          <img
+            src={recipe.image}
+            alt={recipe.title}
+            className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
+          />
+          <div className="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1.5 text-xs font-semibold text-stone-800 backdrop-blur">
+            {recipe.category}
+          </div>
+        </button>
         {!readOnly && (
           <IconButton
             icon="bookmark"
