@@ -1,9 +1,11 @@
 import dotenv from 'dotenv'
+import bcrypt from 'bcryptjs'
 import MongoStore from 'connect-mongo'
 import express from 'express'
 import session from 'express-session'
 import mongoose from 'mongoose'
 import { fileURLToPath } from 'node:url'
+import User from './models/User.js'
 import recipeRoutes from './routes/recipeRoutes.js'
 import authRoutes from './routes/authRoutes.js'
 
@@ -13,6 +15,32 @@ const app = express()
 const port = process.env.PORT || 3000
 
 app.use(express.json())
+
+async function ensureAdminUser() {
+  const password = process.env.ADMIN_PASSWORD
+  if (!password) {
+    console.warn('ADMIN_PASSWORD is not configured; the admin account was not created.')
+    return
+  }
+  if (password.length < 8 || Buffer.byteLength(password, 'utf8') > 72) {
+    throw new Error('ADMIN_PASSWORD must be between 8 and 72 bytes.')
+  }
+
+  const email = 'admin@admin.admin'
+  const passwordHash = await bcrypt.hash(password, 12)
+  await User.findOneAndUpdate(
+    { email },
+    {
+      $set: {
+        name: 'admin',
+        passwordHash,
+        role: 'admin',
+      },
+      $setOnInsert: { email },
+    },
+    { upsert: true, runValidators: true },
+  )
+}
 
 app.get('/api/health', (req, res) => {
   res.json({
@@ -30,6 +58,7 @@ async function start() {
   }
 
   await mongoose.connect(process.env.MONGODB_URI)
+  await ensureAdminUser()
   app.use(session({
     secret: process.env.SESSION_SECRET,
     store: MongoStore.create({

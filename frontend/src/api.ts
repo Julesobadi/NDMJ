@@ -1,5 +1,7 @@
 import type { Ingredient, Recipe, RecipeComment } from './types'
-import { recipes } from './data/recipes'
+
+export const fallbackRecipeImage =
+  'https://images.unsplash.com/photo-1543353071-873f17a7a088?auto=format&fit=crop&w=1200&q=85'
 
 export type ApiRecipe = {
   _id: string
@@ -55,7 +57,7 @@ export function toUiRecipe(recipe: ApiRecipe, currentUserId: string | null): Rec
     time: `${recipe.prepTime} min`,
     likes: recipe.likedBy?.length ?? 0,
     comments: recipe.comments?.length ?? 0,
-    image: recipe.recipeImage || recipes[0].image,
+    image: recipe.recipeImage || fallbackRecipeImage,
     own: recipe.userId === currentUserId,
     ingredients: recipe.ingredients.map((ingredient): Ingredient => ({
       name: ingredient.name,

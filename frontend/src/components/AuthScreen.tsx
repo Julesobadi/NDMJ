@@ -1,17 +1,15 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { recipes } from '../data/recipes'
+import { fallbackRecipeImage } from '../api'
 import Icon from './Icon'
 import Button from './Button'
 
 export default function AuthScreen({
   onEnter,
   onGuest,
-  onAdmin,
 }: {
-  onEnter: (userId: string) => void
+  onEnter: (userId: string, role: 'user' | 'admin', name: string) => void
   onGuest: () => void
-  onAdmin: () => void
 }) {
   const [mode, setMode] = useState<"login" | "signup">("login")
   const [formError, setFormError] = useState<string | null>(null)
@@ -39,7 +37,7 @@ export default function AuthScreen({
       const result = await response.json() as {
         error?: string
         message?: string
-        user?: { id: string }
+        user?: { id: string; name: string; role?: 'user' | 'admin' }
       }
 
       if (!response.ok) {
@@ -55,7 +53,11 @@ export default function AuthScreen({
       if (!result.user?.id) {
         throw new Error('Login response did not include a user ID.')
       }
-      onEnter(result.user.id)
+      onEnter(
+        result.user.id,
+        result.user.role === 'admin' ? 'admin' : 'user',
+        result.user.name,
+      )
     } catch (error) {
       setFormError(error instanceof Error ? error.message : 'Could not reach the backend.')
     } finally {
@@ -66,7 +68,7 @@ export default function AuthScreen({
     <main className="relative flex min-h-screen items-center justify-center bg-[var(--paper)] px-5 pb-32 pt-36 text-[var(--ink)]">
       <header className="fixed inset-0 overflow-hidden">
         <img
-          src={recipes[0].image}
+          src={fallbackRecipeImage}
           alt="Fresh dishes shared by The Happy Plate community"
           className="h-full w-full object-cover object-center"
         />
@@ -177,13 +179,6 @@ export default function AuthScreen({
             <span><span className="block text-sm font-semibold text-[var(--ink)]">Just looking around?</span><span className="mt-0.5 block text-xs text-[var(--subtle)]">Browse recipes without an account</span></span>
             <Icon name="arrow" size={18} />
           </button>
-          <Button
-            variant="secondary"
-            onClick={onAdmin}
-            className="mt-4 w-full"
-          >
-            Admin
-          </Button>
         </div>
       </section>
     </main>

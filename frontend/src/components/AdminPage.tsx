@@ -7,10 +7,30 @@ import IconButton from './IconButton'
 // Adapted from the AdminScreen generated in the group's Figma Make project.
 // Dashboard information and management buttons are placeholders.
 
-export default function AdminPage({ onSignOut }: { onSignOut: () => void }) {
+export default function AdminPage({
+  adminName,
+  onOpenMainPage,
+  onSignOut,
+}: {
+  adminName: string
+  onOpenMainPage: () => void
+  onSignOut: () => Promise<void>
+}) {
   const [dark, setDark] = useState(false)
+  const [signingOut, setSigningOut] = useState(false)
+  const [signOutError, setSignOutError] = useState<string | null>(null)
   const onToggleTheme = () => setDark(!dark)
-  const onBackToLogin = onSignOut
+  const signOut = async () => {
+    setSigningOut(true)
+    setSignOutError(null)
+    try {
+      await onSignOut()
+    } catch (error) {
+      setSignOutError(error instanceof Error ? error.message : 'Unable to sign out.')
+    } finally {
+      setSigningOut(false)
+    }
+  }
   const stats: {
     label: string
     value: string
@@ -108,17 +128,30 @@ export default function AdminPage({ onSignOut }: { onSignOut: () => void }) {
                 label="Toggle color theme"
                 onClick={onToggleTheme}
               />
-              <Button variant="secondary" onClick={onBackToLogin} className="px-4">
+              <Button variant="secondary" onClick={onOpenMainPage} className="px-4">
+                <Icon name="chef" size={17} />
+                <span>Main site</span>
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() => { void signOut() }}
+                disabled={signingOut}
+                className="px-4"
+              >
                 <span className="rotate-180">
                   <Icon name="arrow" size={17} />
                 </span>
-                <span className="hidden sm:inline">Back to login</span>
-                <span className="sm:hidden">Login</span>
+                <span>{signingOut ? 'Signing out…' : 'Sign out'}</span>
               </Button>
             </div>
           </div>
         </header>
 
+        {signOutError && (
+          <p role="alert" className="mx-auto mt-4 max-w-[90rem] px-5 text-sm text-red-700 lg:px-10">
+            {signOutError}
+          </p>
+        )}
 
         <div className="mx-auto max-w-[90rem] px-5 pt-10 lg:px-10 lg:pt-14">
           <section className="flex flex-col justify-between gap-5 md:flex-row md:items-end">
@@ -128,7 +161,7 @@ export default function AdminPage({ onSignOut }: { onSignOut: () => void }) {
                 Admin dashboard
               </div>
               <h1 className="font-serif text-5xl leading-[1.05] sm:text-6xl">
-                Welcome back, Jamie.
+                Welcome back, {adminName}.
               </h1>
               <p className="mt-4 max-w-2xl text-lg text-[var(--subtle)]">
                 A simple overview of your community and the items that may need
