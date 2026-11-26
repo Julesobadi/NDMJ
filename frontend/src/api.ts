@@ -1,4 +1,4 @@
-import type { Ingredient, Recipe } from './types'
+import type { Ingredient, Recipe, RecipeComment } from './types'
 import { recipes } from './data/recipes'
 
 export type ApiRecipe = {
@@ -11,6 +11,16 @@ export type ApiRecipe = {
   recipeImage: string
   visibility: 'public' | 'private'
   userId: string
+  likedBy?: string[]
+  savedBy?: string[]
+  comments?: Array<{
+    _id: string
+    userId: string
+    text: string
+    rating: number
+    createdAt?: string
+    updatedAt?: string
+  }>
 }
 
 export async function apiRequest<T>(
@@ -43,8 +53,8 @@ export function toUiRecipe(recipe: ApiRecipe, currentUserId: string | null): Rec
     initials: ownerName === 'You' ? 'JD' : 'HC',
     category: recipe.category,
     time: `${recipe.prepTime} min`,
-    likes: 0,
-    comments: 0,
+    likes: recipe.likedBy?.length ?? 0,
+    comments: recipe.comments?.length ?? 0,
     image: recipe.recipeImage || recipes[0].image,
     own: recipe.userId === currentUserId,
     ingredients: recipe.ingredients.map((ingredient): Ingredient => ({
@@ -55,5 +65,13 @@ export function toUiRecipe(recipe: ApiRecipe, currentUserId: string | null): Rec
     steps: recipe.instructions.split(/\r?\n/).map((step) => step.trim()).filter(Boolean),
     instructions: recipe.instructions,
     visibility: recipe.visibility,
+    commentsList: (recipe.comments ?? []).map((comment): RecipeComment => ({
+      id: comment._id,
+      userId: comment.userId,
+      text: comment.text,
+      rating: comment.rating,
+      createdAt: comment.createdAt,
+      updatedAt: comment.updatedAt,
+    })),
   }
 }
