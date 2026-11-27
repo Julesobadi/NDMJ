@@ -117,6 +117,17 @@ export default function RecipeEditor({ setModal, setPreviewScreen, editing, save
                 </div>
               </div>
             </div>
+            <label className="block text-sm font-semibold">
+              Who can see this recipe?
+              <select
+                name="visibility"
+                defaultValue={editing?.visibility ?? 'public'}
+                className="mt-2 w-full rounded-2xl border border-[var(--line)] bg-[var(--paper)] px-4 py-3 outline-none"
+              >
+                <option value="public">Public — visible to everyone</option>
+                <option value="private">Private — only visible to you</option>
+              </select>
+            </label>
             <fieldset className="space-y-3">
               <div className="flex items-center justify-between">
                 <legend className="text-sm font-semibold">Ingredients</legend>

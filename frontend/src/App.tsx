@@ -110,6 +110,7 @@ export default function App() {
           category === "All recipes" ||
           (category === "Favorites" && saved.includes(recipe.id)) ||
           (category === "Liked" && liked.includes(recipe.id)) ||
+          (category === "Own recipes" && recipe.own === true) ||
           recipe.category === category
         const minutes = Number.parseInt(recipe.time, 10)
         const matchesTime =
@@ -247,7 +248,7 @@ if (viewer === "admin") {
         quantity: Number(ingredient.amount),
         unit: ingredient.unit,
       })),
-      visibility: editing?.visibility || 'public',
+      visibility: String(formData.get('visibility') || 'public'),
     }
     const isSavedRecipe = typeof editing?.id === 'string'
 
@@ -560,6 +561,7 @@ if (viewer === "admin") {
                   "Lunch",
                   "Dinner",
                   "Snack",
+                  "Own recipes",
                 ]
             ).map((item) => (
               <button
