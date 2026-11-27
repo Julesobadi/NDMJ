@@ -158,7 +158,7 @@ router.get('/profile', authGuard, async (req, res) => {
 })
 
 router.patch('/profile', authGuard, async (req, res) => {
-  const { name, bio } = req.body ?? {}
+  const { name, bio, profilePictureUrl = '' } = req.body ?? {}
 
   if (
     typeof name !== 'string' ||
@@ -171,11 +171,33 @@ router.patch('/profile', authGuard, async (req, res) => {
       error: 'Enter a name (1–100 characters) and a bio up to 1000 characters.',
     })
   }
+  if (
+  typeof profilePictureUrl !== 'string' ||
+  profilePictureUrl.length > 2048
+) {
+  return res.status(400).json({ error: 'Invalid profile photo.' })
+}
+
+if (profilePictureUrl) {
+  try {
+    const url = new URL(profilePictureUrl)
+
+    if (
+      url.protocol !== 'https:' ||
+      url.hostname !== 'res.cloudinary.com' ||
+      !url.pathname.startsWith('/keni8bkg/image/upload/')
+    ) {
+      return res.status(400).json({ error: 'Invalid profile photo link.' })
+    }
+  } catch {
+    return res.status(400).json({ error: 'Invalid profile photo link.' })
+  }
+}
 
   try {
     const user = await User.findByIdAndUpdate(
       req.session.user.id,
-      { $set: { name: name.trim(), bio: bio.trim() } },
+      { $set: { name: name.trim(), bio: bio.trim(), profilePictureUrl, } },
       { new: true, runValidators: true },
     ).select('name email bio profilePictureUrl theme')
 
@@ -184,6 +206,7 @@ router.patch('/profile', authGuard, async (req, res) => {
     }
 
     req.session.user.name = user.name
+    req.session.user.profilePictureUrl = user.profilePictureUrl
 
     req.session.save((error) => {
       if (error) {

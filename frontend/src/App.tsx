@@ -21,6 +21,7 @@ export default function App() {
 
   const [currentUserId, setCurrentUserId] = useState<string | null>(null)
   const [currentUserName, setCurrentUserName] = useState<string | null>(null)
+  const [currentUserPhoto, setCurrentUserPhoto] = useState('')
   const [currentUserRole, setCurrentUserRole] = useState<'user' | 'admin' | null>(null)
   const [dark, setDark] = useState(false)
   const [category, setCategory] = useState("All recipes")
@@ -45,6 +46,46 @@ export default function App() {
   ])
   const [previewScreen, setPreviewScreen] =
     useState<PreviewScreen>("login")
+
+  useEffect(() => {
+    let active = true
+
+    if (!currentUserId) {
+      setCurrentUserPhoto('')
+      return
+    }
+
+    async function loadPhoto() {
+      try {
+        const response = await fetch('/api/auth/profile', {
+          credentials: 'include',
+        })
+
+        if (!response.ok) {
+          throw new Error('Could not load profile photo.')
+        }
+
+        const result = await response.json() as {
+          profile: { profilePictureUrl: string }
+        }
+
+        if (active) {
+          setCurrentUserPhoto(result.profile.profilePictureUrl || '')
+        }
+      } catch (error) {
+        if (active) {
+          setCurrentUserPhoto('')
+          console.error('Could not load profile photo:', error)
+        }
+      }
+    }
+
+    loadPhoto()
+
+    return () => {
+      active = false
+    }
+  }, [currentUserId, modal])
 
   useEffect(() => {
     let active = true
@@ -504,7 +545,21 @@ if (viewer === "admin") {
                   aria-label="Open profile"
                   className="grid size-11 shrink-0 place-items-center rounded-full bg-[var(--sage)] text-sm font-bold text-stone-800 ring-2 ring-[var(--paper)]"
                 >
-                  {(currentUserName ?? '').trim().split(/\s+/).map(part => part[0]).slice(0, 2).join('').toUpperCase()}
+                  {currentUserPhoto ? (
+                    <img
+                      src={currentUserPhoto}
+                      alt="Your profile"
+                      className="size-full rounded-full object-cover"
+                    />
+                  ) : (
+                    (currentUserName ?? '')
+                      .trim()
+                      .split(/\s+/)
+                      .map(part => part[0])
+                      .slice(0, 2)
+                      .join('')
+                      .toUpperCase()
+                  )}
                 </button>
               </>
             )}
