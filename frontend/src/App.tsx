@@ -503,7 +503,7 @@ if (viewer === "admin") {
                   aria-label="Open profile"
                   className="grid size-11 shrink-0 place-items-center rounded-full bg-[var(--sage)] text-sm font-bold text-stone-800 ring-2 ring-[var(--paper)]"
                 >
-                  JD
+                  {(currentUserName ?? '').trim().split(/\s+/).map(part => part[0]).slice(0, 2).join('').toUpperCase()}
                 </button>
               </>
             )}
@@ -668,9 +668,12 @@ if (viewer === "admin") {
       )}
       {modal === "profile" && (
         <ProfileDialog
+          name={currentUserName ?? ''}
           setModal={setModal}
           setPreviewScreen={setPreviewScreen}
           onSignOut={() => { void signOut() }}
+          onProfileUpdated={(updatedName) => setCurrentUserName(updatedName)}
+          
         />
       )}
     </div>
