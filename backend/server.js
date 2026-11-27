@@ -14,6 +14,8 @@ dotenv.config({ path: fileURLToPath(new URL('./.env', import.meta.url)) })
 const app = express()
 const port = process.env.PORT || 3000
 
+app.set('trust proxy', 1)
+
 app.use(express.json())
 
 async function ensureAdminUser() {
