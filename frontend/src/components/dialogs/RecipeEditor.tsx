@@ -1,4 +1,5 @@
 import type { Dispatch, SetStateAction, FormEvent } from 'react'
+import { useState } from 'react'
 import type { Recipe, PreviewScreen, Ingredient } from '../../types'
 import Modal from '../Modal'
 import Icon from '../Icon'
@@ -17,6 +18,26 @@ type Props = {
 }
 
 export default function RecipeEditor({ setModal, setPreviewScreen, editing, saveRecipe, ingredients, setIngredients, error, saving }: Props) {
+  const editingMinutes = Number.parseInt(editing?.time ?? '', 10)
+  const initialTimeUnit =
+    editingMinutes >= 60 && editingMinutes % 60 === 0 ? 'hours' : 'minutes'
+  const [prepTimeUnit, setPrepTimeUnit] = useState<'minutes' | 'hours'>(initialTimeUnit)
+  const [prepTimeValue, setPrepTimeValue] = useState(
+    editing
+      ? String(initialTimeUnit === 'hours' ? editingMinutes / 60 : editingMinutes)
+      : '',
+  )
+
+  const changePrepTimeUnit = (unit: 'minutes' | 'hours') => {
+    if (prepTimeValue) {
+      const currentMinutes =
+        Number(prepTimeValue) * (prepTimeUnit === 'hours' ? 60 : 1)
+      const nextValue = currentMinutes / (unit === 'hours' ? 60 : 1)
+      setPrepTimeValue(String(nextValue))
+    }
+    setPrepTimeUnit(unit)
+  }
+
   return (
 <Modal
           title={editing ? "Update recipe" : "Share a recipe"}
@@ -63,19 +84,38 @@ export default function RecipeEditor({ setModal, setPreviewScreen, editing, save
                   <option>Snack</option>
                 </select>
               </label>
-              <label className="block text-sm font-semibold">
-                Prep time
-                <input
-                  name="prepTime"
-                  type="number"
-                  min="1"
-                  max="1440"
-                  required
-                  defaultValue={editing ? Number.parseInt(editing.time, 10) : ''}
-                  placeholder="30"
-                  className="mt-2 w-full rounded-2xl border border-[var(--line)] bg-transparent px-4 py-3 outline-none"
-                />
-              </label>
+              <div>
+                <label htmlFor="prepTime" className="block text-sm font-semibold">
+                  Prep time
+                </label>
+                <div className="mt-2 grid grid-cols-[minmax(0,1fr)_7rem] gap-2">
+                  <input
+                    id="prepTime"
+                    name="prepTime"
+                    type="number"
+                    min="1"
+                    max={prepTimeUnit === 'hours' ? 24 : 1440}
+                    step={prepTimeUnit === 'hours' ? 'any' : 1}
+                    required
+                    value={prepTimeValue}
+                    onChange={(event) => setPrepTimeValue(event.target.value)}
+                    placeholder="30"
+                    className="min-w-0 w-full rounded-2xl border border-[var(--line)] bg-transparent px-4 py-3 outline-none"
+                  />
+                  <select
+                    name="prepTimeUnit"
+                    aria-label="Preparation time unit"
+                    value={prepTimeUnit}
+                    onChange={(event) => changePrepTimeUnit(
+                      event.target.value === 'hours' ? 'hours' : 'minutes',
+                    )}
+                    className="w-full rounded-2xl border border-[var(--line)] bg-[var(--paper)] px-2 py-3 text-sm outline-none"
+                  >
+                    <option value="minutes">Minutes</option>
+                    <option value="hours">Hours</option>
+                  </select>
+                </div>
+              </div>
             </div>
             <fieldset className="space-y-3">
               <div className="flex items-center justify-between">

@@ -4,7 +4,6 @@ import RecipeEditor from './components/dialogs/RecipeEditor'
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Ingredient, Recipe, PreviewScreen } from './types'
-import { recipes } from './data/recipes'
 import { apiRequest, toUiRecipe } from './api'
 import type { ApiRecipe } from './api'
 import Icon from './components/Icon'
@@ -21,13 +20,15 @@ export default function App() {
   >("guest")
 
   const [currentUserId, setCurrentUserId] = useState<string | null>(null)
+  const [currentUserName, setCurrentUserName] = useState<string | null>(null)
+  const [currentUserRole, setCurrentUserRole] = useState<'user' | 'admin' | null>(null)
   const [dark, setDark] = useState(false)
   const [category, setCategory] = useState("All recipes")
   const [timeFilter, setTimeFilter] = useState("Any time")
   const [query, setQuery] = useState("")
   const [liked, setLiked] = useState<(number | string)[]>([])
   const [saved, setSaved] = useState<(number | string)[]>([])
-  const [items, setItems] = useState(recipes)
+  const [items, setItems] = useState<Recipe[]>([])
   const [recipeError, setRecipeError] = useState<string | null>(null)
   const [editorError, setEditorError] = useState<string | null>(null)
   const [savingRecipe, setSavingRecipe] = useState(false)
@@ -51,10 +52,14 @@ export default function App() {
     fetch('/api/auth/me', { credentials: 'include' })
       .then(async (response) => {
         if (!response.ok) return
-        const { user } = await response.json() as { user: { id: string } }
+        const { user } = await response.json() as {
+          user: { id: string; name: string; role?: 'user' | 'admin' }
+        }
         if (active) {
           setCurrentUserId(user.id)
-          setViewer('member')
+          setCurrentUserName(user.name)
+          setCurrentUserRole(user.role === 'admin' ? 'admin' : 'user')
+          setViewer(user.role === 'admin' ? 'admin' : 'member')
         }
       })
       .catch((error: unknown) => {
@@ -74,10 +79,7 @@ export default function App() {
     apiRequest<{ recipes: ApiRecipe[] }>('/recipes')
       .then(({ recipes: savedRecipes }) => {
         if (active) {
-          const uiRecipes = [
-            ...savedRecipes.map((recipe) => toUiRecipe(recipe, currentUserId)),
-            ...recipes,
-          ]
+          const uiRecipes = savedRecipes.map((recipe) => toUiRecipe(recipe, currentUserId))
           setItems(uiRecipes)
           setLiked(uiRecipes.filter((recipe) =>
             typeof recipe.id === 'string' &&
@@ -133,12 +135,16 @@ export default function App() {
     setEditing(null)
     if (screen === "login") {
       setCurrentUserId(null)
+      setCurrentUserName(null)
+      setCurrentUserRole(null)
       setModal(null)
       setViewer("signedOut")
       return
     }
     if (screen === "guest") {
       setCurrentUserId(null)
+      setCurrentUserName(null)
+      setCurrentUserRole(null)
       setModal(null)
       setCategory("All recipes")
       setViewer("guest")
@@ -155,10 +161,36 @@ export default function App() {
             : "comment",
     )
   }
+
+  const openMainPage = () => {
+    setEditing(null)
+    setSelectedRecipe(null)
+    setModal(null)
+    setPreviewScreen('index')
+    setViewer('member')
+  }
+
+  const openAdminPage = () => {
+    setEditing(null)
+    setSelectedRecipe(null)
+    setModal(null)
+    setPreviewScreen('index')
+    setViewer('admin')
+  }
   
 if (viewer === "admin") {
   return (
-    <AdminPage onSignOut={() => setViewer("guest")} />
+    <AdminPage
+      adminName={currentUserName || 'admin'}
+      onOpenMainPage={openMainPage}
+      onSignOut={async () => {
+        await apiRequest<{ message: string }>('/auth/logout', { method: 'POST' })
+        setCurrentUserId(null)
+        setCurrentUserName(null)
+        setCurrentUserRole(null)
+        setViewer('signedOut')
+      }}
+    />
   )
 }
 
@@ -166,12 +198,17 @@ if (viewer === "admin") {
     return (
       <>
         <AuthScreen
-          onEnter={(userId) => {
+          onEnter={(userId, role, name) => {
             setCurrentUserId(userId || null)
+            setCurrentUserName(name)
+            setCurrentUserRole(role)
+            if (role === 'admin') {
+              openAdminPage()
+              return
+            }
             showScreen("index")
           }}
           onGuest={() => showScreen("guest")}
-          onAdmin={() => setViewer("admin")}
         />
       </>
     )
@@ -199,7 +236,10 @@ if (viewer === "admin") {
     const data = {
       recipeName: String(formData.get('recipeName') || ''),
       category: String(formData.get('category') || ''),
-      prepTime: Number(formData.get('prepTime')),
+      prepTime: Math.round(
+        Number(formData.get('prepTime')) *
+          (formData.get('prepTimeUnit') === 'hours' ? 60 : 1),
+      ),
       recipeImage: String(formData.get('recipeImage') || ''),
       instructions: String(formData.get('instructions') || ''),
       ingredients: ingredients.map((ingredient) => ({
@@ -445,6 +485,11 @@ if (viewer === "admin") {
               </>
             ) : (
               <>
+                {currentUserRole === 'admin' && (
+                  <Button variant="secondary" onClick={openAdminPage}>
+                    Admin
+                  </Button>
+                )}
                 <Button onClick={() => openEditor()} className="hidden sm:flex">
                   <Icon name="plus" size={18} />
                   Share recipe
@@ -574,7 +619,9 @@ if (viewer === "admin") {
                 Nothing on the table yet
               </div>
               <div className="mt-2 text-[var(--subtle)]">
-                Try another search or category.
+                {items.length === 0
+                  ? "No recipes have been shared yet."
+                  : "Try another search or category."}
               </div>
             </div>
           )}
