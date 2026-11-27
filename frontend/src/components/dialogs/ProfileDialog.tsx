@@ -71,6 +71,49 @@ export default function ProfileDialog({
       active = false
     }
   }, [])
+  function uploadProfilePhoto() {
+  if (!profile) return
+
+  if (!window.cloudinary) {
+    setError('Photo uploader is still loading. Please try again.')
+    return
+  }
+
+  setError(null)
+
+  const widget = window.cloudinary.createUploadWidget(
+    {
+      cloudName: 'keni8bkg',
+      uploadPreset: 'ndmj-profile-photos',
+      sources: ['local'],
+      multiple: false,
+      resourceType: 'image',
+      clientAllowedFormats: ['jpg', 'jpeg', 'png', 'webp'],
+      maxImageFileSize: 2 * 1024 * 1024,
+    },
+    (error, result) => {
+      if (error) {
+        setError('Could not upload your photo. Please try again.')
+        return
+      }
+
+      if (result?.event === 'success') {
+        const photoUrl = result.info?.secure_url
+
+        if (photoUrl) {
+          setProfile((current) =>
+            current
+              ? { ...current, profilePictureUrl: photoUrl }
+              : current,
+          )
+          setEditing(true)
+        }
+      }
+    },
+  )
+
+  widget.open()
+}
 
   async function saveProfile() {
     if (!profile || saving) return
@@ -85,6 +128,7 @@ export default function ProfileDialog({
         credentials: 'include',
         body: JSON.stringify({
           name: profile.name,
+          profilePictureUrl: profile.profilePictureUrl,
           bio: profile.bio,
         }),
       })
@@ -128,11 +172,20 @@ export default function ProfileDialog({
     >
       <div className="flex flex-col items-center">
         <div className="relative grid size-24 place-items-center rounded-full bg-[var(--sage)] text-2xl font-bold">
-          {initials}
+          {profile?.profilePictureUrl ? (
+  <img
+    src={profile.profilePictureUrl}
+    alt="Your profile"
+    className="size-full rounded-full object-cover"
+  />
+) : (
+  initials
+)}
 
           <IconButton
             icon="upload"
             label="Update profile photo"
+            onClick={uploadProfilePhoto}
             className="absolute -bottom-1 -right-1 border border-[var(--line)] shadow-md"
           />
         </div>
