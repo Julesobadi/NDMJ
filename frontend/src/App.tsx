@@ -4,7 +4,6 @@ import RecipeEditor from './components/dialogs/RecipeEditor'
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Ingredient, Recipe, PreviewScreen } from './types'
-import { recipes } from './data/recipes'
 import { apiRequest, toUiRecipe } from './api'
 import type { ApiRecipe } from './api'
 import Icon from './components/Icon'
@@ -12,6 +11,7 @@ import Button from './components/Button'
 import IconButton from './components/IconButton'
 import AuthScreen from './components/AuthScreen'
 import RecipeCard from './components/RecipeCard'
+import RecipeDetails from './components/RecipeDetails'
 import AdminPage from './components/AdminPage'
 
 export default function App() {
@@ -20,13 +20,16 @@ export default function App() {
   >("guest")
 
   const [currentUserId, setCurrentUserId] = useState<string | null>(null)
+  const [currentUserName, setCurrentUserName] = useState<string | null>(null)
+  const [currentUserPhoto, setCurrentUserPhoto] = useState('')
+  const [currentUserRole, setCurrentUserRole] = useState<'user' | 'admin' | null>(null)
   const [dark, setDark] = useState(false)
   const [category, setCategory] = useState("All recipes")
   const [timeFilter, setTimeFilter] = useState("Any time")
   const [query, setQuery] = useState("")
   const [liked, setLiked] = useState<(number | string)[]>([])
   const [saved, setSaved] = useState<(number | string)[]>([])
-  const [items, setItems] = useState(recipes)
+  const [items, setItems] = useState<Recipe[]>([])
   const [recipeError, setRecipeError] = useState<string | null>(null)
   const [editorError, setEditorError] = useState<string | null>(null)
   const [savingRecipe, setSavingRecipe] = useState(false)
@@ -34,10 +37,9 @@ export default function App() {
     null,
   )
   const [editing, setEditing] = useState<Recipe | null>(null)
-  const [editingComment, setEditingComment] = useState(false)
-  const [commentText, setCommentText] = useState(
-    "Made this last night and everyone asked for seconds!",
-  )
+  const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null)
+  const [editingCommentId, setEditingCommentId] = useState<string | null>(null)
+  const [draftCommentText, setDraftCommentText] = useState('')
   const [rating, setRating] = useState(5)
   const [ingredients, setIngredients] = useState<Ingredient[]>([
     { name: "", amount: "", unit: "g" },
@@ -47,17 +49,87 @@ export default function App() {
 
   useEffect(() => {
     let active = true
-    const query = currentUserId
-      ? `?userId=${encodeURIComponent(currentUserId)}`
-      : ''
 
-    apiRequest<{ recipes: ApiRecipe[] }>(`/recipes${query}`)
+    if (!currentUserId) {
+      setCurrentUserPhoto('')
+      return
+    }
+
+    async function loadPhoto() {
+      try {
+        const response = await fetch('/api/auth/profile', {
+          credentials: 'include',
+        })
+
+        if (!response.ok) {
+          throw new Error('Could not load profile photo.')
+        }
+
+        const result = await response.json() as {
+          profile: { profilePictureUrl: string }
+        }
+
+        if (active) {
+          setCurrentUserPhoto(result.profile.profilePictureUrl || '')
+        }
+      } catch (error) {
+        if (active) {
+          setCurrentUserPhoto('')
+          console.error('Could not load profile photo:', error)
+        }
+      }
+    }
+
+    loadPhoto()
+
+    return () => {
+      active = false
+    }
+  }, [currentUserId, modal])
+
+  useEffect(() => {
+    let active = true
+
+    fetch('/api/auth/me', { credentials: 'include' })
+      .then(async (response) => {
+        if (!response.ok) return
+        const { user } = await response.json() as {
+          user: { id: string; name: string; role?: 'user' | 'admin' }
+        }
+        if (active) {
+          setCurrentUserId(user.id)
+          setCurrentUserName(user.name)
+          setCurrentUserRole(user.role === 'admin' ? 'admin' : 'user')
+          setViewer(user.role === 'admin' ? 'admin' : 'member')
+        }
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          console.error('Could not restore the login session:', error)
+        }
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
+
+  useEffect(() => {
+    let active = true
+
+    apiRequest<{ recipes: ApiRecipe[] }>('/recipes')
       .then(({ recipes: savedRecipes }) => {
         if (active) {
-          setItems([
-            ...savedRecipes.map((recipe) => toUiRecipe(recipe, currentUserId)),
-            ...recipes,
-          ])
+          const uiRecipes = savedRecipes.map((recipe) => toUiRecipe(recipe, currentUserId))
+          setItems(uiRecipes)
+          setLiked(uiRecipes.filter((recipe) =>
+            typeof recipe.id === 'string' &&
+            savedRecipes.find((apiRecipe) => apiRecipe._id === recipe.id)?.likedBy?.includes(currentUserId ?? '')
+          ).map((recipe) => recipe.id))
+          setSaved(uiRecipes.filter((recipe) =>
+            typeof recipe.id === 'string' &&
+            savedRecipes.find((apiRecipe) => apiRecipe._id === recipe.id)?.savedBy?.includes(currentUserId ?? '')
+          ).map((recipe) => recipe.id))
           setRecipeError(null)
         }
       })
@@ -79,6 +151,7 @@ export default function App() {
           category === "All recipes" ||
           (category === "Favorites" && saved.includes(recipe.id)) ||
           (category === "Liked" && liked.includes(recipe.id)) ||
+          (category === "Own recipes" && recipe.own === true) ||
           recipe.category === category
         const minutes = Number.parseInt(recipe.time, 10)
         const matchesTime =
@@ -104,12 +177,16 @@ export default function App() {
     setEditing(null)
     if (screen === "login") {
       setCurrentUserId(null)
+      setCurrentUserName(null)
+      setCurrentUserRole(null)
       setModal(null)
       setViewer("signedOut")
       return
     }
     if (screen === "guest") {
       setCurrentUserId(null)
+      setCurrentUserName(null)
+      setCurrentUserRole(null)
       setModal(null)
       setCategory("All recipes")
       setViewer("guest")
@@ -126,10 +203,36 @@ export default function App() {
             : "comment",
     )
   }
+
+  const openMainPage = () => {
+    setEditing(null)
+    setSelectedRecipe(null)
+    setModal(null)
+    setPreviewScreen('index')
+    setViewer('member')
+  }
+
+  const openAdminPage = () => {
+    setEditing(null)
+    setSelectedRecipe(null)
+    setModal(null)
+    setPreviewScreen('index')
+    setViewer('admin')
+  }
   
 if (viewer === "admin") {
   return (
-    <AdminPage onSignOut={() => setViewer("guest")} />
+    <AdminPage
+      adminName={currentUserName || 'admin'}
+      onOpenMainPage={openMainPage}
+      onSignOut={async () => {
+        await apiRequest<{ message: string }>('/auth/logout', { method: 'POST' })
+        setCurrentUserId(null)
+        setCurrentUserName(null)
+        setCurrentUserRole(null)
+        setViewer('signedOut')
+      }}
+    />
   )
 }
 
@@ -137,12 +240,17 @@ if (viewer === "admin") {
     return (
       <>
         <AuthScreen
-          onEnter={(userId) => {
+          onEnter={(userId, role, name) => {
             setCurrentUserId(userId || null)
+            setCurrentUserName(name)
+            setCurrentUserRole(role)
+            if (role === 'admin') {
+              openAdminPage()
+              return
+            }
             showScreen("index")
           }}
           onGuest={() => showScreen("guest")}
-          onAdmin={() => setViewer("admin")}
         />
       </>
     )
@@ -162,7 +270,7 @@ if (viewer === "admin") {
   const saveRecipe = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!currentUserId) {
-      setEditorError('Recipe saving needs the logged-in user ID. Connect the login result to AuthScreen.onEnter(userId).')
+      setEditorError('Please sign in before saving a recipe.')
       return
     }
 
@@ -170,7 +278,10 @@ if (viewer === "admin") {
     const data = {
       recipeName: String(formData.get('recipeName') || ''),
       category: String(formData.get('category') || ''),
-      prepTime: Number(formData.get('prepTime')),
+      prepTime: Math.round(
+        Number(formData.get('prepTime')) *
+          (formData.get('prepTimeUnit') === 'hours' ? 60 : 1),
+      ),
       recipeImage: String(formData.get('recipeImage') || ''),
       instructions: String(formData.get('instructions') || ''),
       ingredients: ingredients.map((ingredient) => ({
@@ -178,8 +289,7 @@ if (viewer === "admin") {
         quantity: Number(ingredient.amount),
         unit: ingredient.unit,
       })),
-      visibility: editing?.visibility || 'public',
-      userId: currentUserId,
+      visibility: String(formData.get('visibility') || 'public'),
     }
     const isSavedRecipe = typeof editing?.id === 'string'
 
@@ -219,13 +329,161 @@ if (viewer === "admin") {
     try {
       await apiRequest<{ message: string }>(`/recipes/${recipe.id}`, {
         method: 'DELETE',
-        body: JSON.stringify({ userId: currentUserId }),
       })
       setItems((current) => current.filter((item) => item.id !== recipe.id))
       setRecipeError(null)
     } catch (error) {
       setRecipeError(error instanceof Error ? error.message : 'Could not delete recipe')
     }
+  }
+
+  const signOut = async () => {
+    try {
+      await apiRequest<{ message: string }>('/auth/logout', { method: 'POST' })
+      setCurrentUserId(null)
+      showScreen('login')
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'Could not sign out')
+    }
+  }
+
+  const toggleLike = async (recipe: Recipe) => {
+    if (!currentUserId || typeof recipe.id !== 'string') return
+    try {
+      const result = await apiRequest<{ liked: boolean; likes: number }>(`/recipes/${recipe.id}/like`, {
+        method: 'POST',
+      })
+      setLiked((current) => result.liked
+        ? [...current, recipe.id]
+        : current.filter((id) => id !== recipe.id))
+      setItems((current) => current.map((item) =>
+        item.id === recipe.id ? { ...item, likes: result.likes } : item))
+      if (selectedRecipe?.id === recipe.id) {
+        setSelectedRecipe((current) => current ? { ...current, likes: result.likes } : current)
+      }
+    } catch (error) {
+      setRecipeError(error instanceof Error ? error.message : 'Could not update like')
+    }
+  }
+
+  const toggleFavourite = async (recipe: Recipe) => {
+    if (!currentUserId || typeof recipe.id !== 'string') return
+    try {
+      const result = await apiRequest<{ saved: boolean }>(`/recipes/${recipe.id}/favourite`, {
+        method: 'POST',
+      })
+      setSaved((current) => result.saved
+        ? [...current, recipe.id]
+        : current.filter((id) => id !== recipe.id))
+    } catch (error) {
+      setRecipeError(error instanceof Error ? error.message : 'Could not update favourite')
+    }
+  }
+
+  const postComment = async () => {
+    if (!selectedRecipe || typeof selectedRecipe.id !== 'string' || !draftCommentText.trim()) return
+    try {
+      const result = await apiRequest<{ comment: { _id: string; userId: string; text: string; rating: number; createdAt?: string; updatedAt?: string } }>(
+        `/recipes/${selectedRecipe.id}/comments`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ text: draftCommentText, rating }),
+        },
+      )
+      const comment = {
+        id: result.comment._id,
+        userId: result.comment.userId,
+        text: result.comment.text,
+        rating: result.comment.rating,
+        createdAt: result.comment.createdAt,
+        updatedAt: result.comment.updatedAt,
+      }
+      setSelectedRecipe((current) => current ? {
+        ...current,
+        comments: current.comments + 1,
+        commentsList: [...(current.commentsList ?? []), comment],
+      } : current)
+      setItems((current) => current.map((item) => item.id === selectedRecipe.id ? {
+        ...item,
+        comments: item.comments + 1,
+        commentsList: [...(item.commentsList ?? []), comment],
+      } : item))
+      setDraftCommentText('')
+      setRating(5)
+    } catch (error) {
+      setRecipeError(error instanceof Error ? error.message : 'Could not post comment')
+    }
+  }
+
+  const updateComment = async (commentId: string) => {
+    if (!selectedRecipe || typeof selectedRecipe.id !== 'string') return
+    try {
+      await apiRequest<{ comment: unknown }>(
+        `/recipes/${selectedRecipe.id}/comments/${commentId}`,
+        {
+          method: 'PUT',
+          body: JSON.stringify({ text: draftCommentText, rating }),
+        },
+      )
+      const updatedComment = {
+        id: commentId,
+        userId: currentUserId ?? '',
+        text: draftCommentText,
+        rating,
+      }
+      setSelectedRecipe((current) => current ? {
+        ...current,
+        commentsList: (current.commentsList ?? []).map((comment) =>
+          comment.id === commentId ? updatedComment : comment),
+      } : current)
+      setItems((current) => current.map((item) => item.id === selectedRecipe.id ? {
+        ...item,
+        commentsList: (item.commentsList ?? []).map((comment) =>
+          comment.id === commentId ? updatedComment : comment),
+      } : item))
+      setEditingCommentId(null)
+      setDraftCommentText('')
+    } catch (error) {
+      setRecipeError(error instanceof Error ? error.message : 'Could not update comment')
+    }
+  }
+
+  const deleteComment = async (commentId: string) => {
+    if (!selectedRecipe || typeof selectedRecipe.id !== 'string') return
+    try {
+      await apiRequest<{ message: string }>(
+        `/recipes/${selectedRecipe.id}/comments/${commentId}`,
+        { method: 'DELETE' },
+      )
+      setSelectedRecipe((current) => current ? {
+        ...current,
+        comments: Math.max(0, current.comments - 1),
+        commentsList: (current.commentsList ?? []).filter((comment) => comment.id !== commentId),
+      } : current)
+      setItems((current) => current.map((item) => item.id === selectedRecipe.id ? {
+        ...item,
+        comments: Math.max(0, item.comments - 1),
+        commentsList: (item.commentsList ?? []).filter((comment) => comment.id !== commentId),
+      } : item))
+    } catch (error) {
+      setRecipeError(error instanceof Error ? error.message : 'Could not delete comment')
+    }
+  }
+
+  if (previewScreen === "details" && selectedRecipe) {
+    return (
+      <div className={dark ? "dark" : ""}>
+        <main className="min-h-screen bg-[var(--paper)] text-[var(--ink)]">
+          <RecipeDetails
+            recipe={selectedRecipe}
+            onBack={() => {
+              setSelectedRecipe(null)
+              setPreviewScreen("index")
+            }}
+          />
+        </main>
+      </div>
+    )
   }
 
   return (
@@ -269,6 +527,11 @@ if (viewer === "admin") {
               </>
             ) : (
               <>
+                {currentUserRole === 'admin' && (
+                  <Button variant="secondary" onClick={openAdminPage}>
+                    Admin
+                  </Button>
+                )}
                 <Button onClick={() => openEditor()} className="hidden sm:flex">
                   <Icon name="plus" size={18} />
                   Share recipe
@@ -282,7 +545,21 @@ if (viewer === "admin") {
                   aria-label="Open profile"
                   className="grid size-11 shrink-0 place-items-center rounded-full bg-[var(--sage)] text-sm font-bold text-stone-800 ring-2 ring-[var(--paper)]"
                 >
-                  JD
+                  {currentUserPhoto ? (
+                    <img
+                      src={currentUserPhoto}
+                      alt="Your profile"
+                      className="size-full rounded-full object-cover"
+                    />
+                  ) : (
+                    (currentUserName ?? '')
+                      .trim()
+                      .split(/\s+/)
+                      .map(part => part[0])
+                      .slice(0, 2)
+                      .join('')
+                      .toUpperCase()
+                  )}
                 </button>
               </>
             )}
@@ -339,6 +616,7 @@ if (viewer === "admin") {
                   "Lunch",
                   "Dinner",
                   "Snack",
+                  "Own recipes",
                 ]
             ).map((item) => (
               <button
@@ -370,23 +648,22 @@ if (viewer === "admin") {
                   liked={liked.includes(recipe.id)}
                   saved={saved.includes(recipe.id)}
                   readOnly={isGuest}
-                  onLike={() =>
-                    setLiked((current) =>
-                      current.includes(recipe.id)
-                        ? current.filter((id) => id !== recipe.id)
-                        : [...current, recipe.id],
-                    )
-                  }
-                  onSave={() =>
-                    setSaved((current) =>
-                      current.includes(recipe.id)
-                        ? current.filter((id) => id !== recipe.id)
-                        : [...current, recipe.id],
-                    )
-                  }
+                  onLike={() => { void toggleLike(recipe) }}
+                  onSave={() => { void toggleFavourite(recipe) }}
                   onComment={() => {
+                    setSelectedRecipe(recipe)
+                    setDraftCommentText('')
+                    setEditingCommentId(null)
                     setModal("comment")
                     setPreviewScreen("comments")
+                  }}
+                  onOpen={() => {
+                    if (isGuest) {
+                      showScreen("login")
+                      return
+                    }
+                    setSelectedRecipe(recipe)
+                    setPreviewScreen("details")
                   }}
                   onEdit={() => openEditor(recipe)}
                   onDelete={() => { void deleteRecipe(recipe) }}
@@ -399,7 +676,9 @@ if (viewer === "admin") {
                 Nothing on the table yet
               </div>
               <div className="mt-2 text-[var(--subtle)]">
-                Try another search or category.
+                {items.length === 0
+                  ? "No recipes have been shared yet."
+                  : "Try another search or category."}
               </div>
             </div>
           )}
@@ -431,19 +710,27 @@ if (viewer === "admin") {
         <RecipeReviews
           setModal={setModal}
           setPreviewScreen={setPreviewScreen}
-          editingComment={editingComment}
-          setEditingComment={setEditingComment}
-          commentText={commentText}
-          setCommentText={setCommentText}
+          comments={selectedRecipe?.commentsList ?? []}
+          currentUserId={currentUserId}
+          draftText={draftCommentText}
+          setDraftText={setDraftCommentText}
+          editingCommentId={editingCommentId}
+          setEditingCommentId={setEditingCommentId}
           rating={rating}
           setRating={setRating}
+          onPost={() => { void postComment() }}
+          onUpdate={(commentId) => { void updateComment(commentId) }}
+          onDelete={(commentId) => { void deleteComment(commentId) }}
         />
       )}
       {modal === "profile" && (
         <ProfileDialog
+          name={currentUserName ?? ''}
           setModal={setModal}
           setPreviewScreen={setPreviewScreen}
-          setViewer={setViewer}
+          onSignOut={() => { void signOut() }}
+          onProfileUpdated={(updatedName) => setCurrentUserName(updatedName)}
+          
         />
       )}
     </div>

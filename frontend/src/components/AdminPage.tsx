@@ -6,27 +6,56 @@ import IconButton from './IconButton'
 
 // Adapted from the AdminScreen generated in the group's Figma Make project.
 
-export default function AdminPage({ onSignOut }: { onSignOut: () => void }) {
+export default function AdminPage({
+  adminName,
+  onOpenMainPage,
+  onSignOut,
+}: {
+  adminName: string
+  onOpenMainPage: () => void
+  onSignOut: () => void | Promise<void>
+}) {
   const [dark, setDark] = useState(false)
   const [totalUsers, setTotalUsers] = useState<number | null>(null)
   const [totalRecipes, setTotalRecipes] = useState<number | null>(null)
   const [error, setError] = useState('')
+  const [loading, setLoading] = useState(true)
   const onToggleTheme = () => setDark(!dark)
-  const onBackToLogin = onSignOut
 
-    useEffect(() => {
-    fetch('/api/admin/dashboard')
-      .then(response => {
+  useEffect(() => {
+    const controller = new AbortController()
+
+    async function loadDashboard() {
+      try {
+        setLoading(true)
+        setError('')
+        const response = await fetch('/api/admin/dashboard', {
+          credentials: 'include',
+          signal: controller.signal,
+        })
         if (!response.ok) {
-          throw new Error('Could not load dashboard')
+          if (response.status === 401 || response.status === 403) {
+            throw new Error('Admin access denied. Please sign in again.')
+          }
+          throw new Error('Could not load dashboard data.')
         }
-        return response.json()
-      })
-      .then(data => {
-        setTotalUsers(data.totalUsers)
-        setTotalRecipes(data.totalRecipes)
-      })
-      .catch(error => setError(error.message))
+
+        const data: { totalUsers: number; totalRecipes: number } = await response.json()
+        if (!controller.signal.aborted) {
+          setTotalUsers(data.totalUsers)
+          setTotalRecipes(data.totalRecipes)
+        }
+      } catch (err) {
+        if (!controller.signal.aborted) {
+          setError(err instanceof Error ? err.message : 'Could not load dashboard.')
+        }
+      } finally {
+        if (!controller.signal.aborted) setLoading(false)
+      }
+    }
+
+    void loadDashboard()
+    return () => controller.abort()
   }, [])
 
   const stats: {
@@ -39,28 +68,28 @@ export default function AdminPage({ onSignOut }: { onSignOut: () => void }) {
     {
       label: "Total recipes",
       value: totalRecipes?.toLocaleString() ?? "—",
-      note: "32 added this month",
+      note: "Saved in MongoDB",
       icon: "chef",
       tone: "bg-[var(--sage)] text-stone-800",
     },
     {
       label: "Registered users",
       value: totalUsers?.toLocaleString() ?? "—",
-      note: "184 joined this month",
+      note: "Registered accounts in MongoDB",
       icon: "star",
       tone: "bg-[#d8e1e8] text-stone-800",
     },
     {
       label: "Reviews",
-      value: "12,680",
-      note: "Across all recipes",
+      value: "—",
+      note: "Not connected yet",
       icon: "comment",
       tone: "bg-[#ead9c7] text-stone-800",
     },
     {
       label: "Open reports",
-      value: "14",
-      note: "5 need attention",
+      value: "—",
+      note: "Not connected yet",
       icon: "star",
       tone: "bg-[color-mix(in_srgb,var(--accent)_20%,var(--surface))] text-[var(--accent)]",
     },
@@ -71,37 +100,25 @@ export default function AdminPage({ onSignOut }: { onSignOut: () => void }) {
       title: "Manage recipes",
       description: "Review recently published recipes and community reports.",
       icon: "chef" as IconName,
-      count: "1,248 recipes",
+      count: `${totalRecipes?.toLocaleString() ?? "—"} recipes`,
       columns: ["Recipe", "Author", "Status"],
-      rows: [
-        ["Roasted tomato orzo", "Maya Chen", "Published"],
-        ["Green goddess bowl", "Nina Kaur", "Published"],
-        ["Weeknight lemon chicken", "Theo Martin", "Reported"],
-      ],
+      rows: [] as string[][],
     },
     {
       title: "Manage users",
       description: "View member accounts and keep the community welcoming.",
       icon: "star" as IconName,
-      count: "8,942 users",
+      count: `${totalUsers?.toLocaleString() ?? "—"} users`,
       columns: ["Member", "Joined", "Status"],
-      rows: [
-        ["Amelia Stone", "Today", "Active"],
-        ["Jon Bell", "Yesterday", "Active"],
-        ["Casey Woods", "May 18", "Review"],
-      ],
+      rows: [] as string[][],
     },
     {
       title: "Comments & reports",
       description: "Check reported reviews and moderate conversations.",
       icon: "comment" as IconName,
-      count: "14 open reports",
+      count: "Not connected",
       columns: ["Comment by", "Recipe", "Status"],
-      rows: [
-        ["Sam Lee", "Garden flatbread", "Reported"],
-        ["Priya Shah", "Berry morning bowl", "New"],
-        ["Alex Reed", "Creamy rigatoni", "Resolved"],
-      ],
+      rows: [] as string[][],
     },
   ]
 
@@ -126,12 +143,15 @@ export default function AdminPage({ onSignOut }: { onSignOut: () => void }) {
                 label="Toggle color theme"
                 onClick={onToggleTheme}
               />
-              <Button variant="secondary" onClick={onBackToLogin} className="px-4">
+              <Button variant="secondary" onClick={onOpenMainPage} className="px-4">
+                Main page
+              </Button>
+              <Button variant="secondary" onClick={() => { void onSignOut() }} className="px-4">
                 <span className="rotate-180">
                   <Icon name="arrow" size={17} />
                 </span>
-                <span className="hidden sm:inline">Back to login</span>
-                <span className="sm:hidden">Login</span>
+                <span className="hidden sm:inline">Sign out</span>
+                <span className="sm:hidden">Exit</span>
               </Button>
             </div>
           </div>
@@ -146,7 +166,7 @@ export default function AdminPage({ onSignOut }: { onSignOut: () => void }) {
                 Admin dashboard
               </div>
               <h1 className="font-serif text-5xl leading-[1.05] sm:text-6xl">
-                Welcome back, Jamie.
+                Welcome back, {adminName}.
               </h1>
               <p className="mt-4 max-w-2xl text-lg text-[var(--subtle)]">
                 A simple overview of your community and the items that may need
@@ -154,9 +174,13 @@ export default function AdminPage({ onSignOut }: { onSignOut: () => void }) {
               </p>
             </div>
             <div className="text-sm text-[var(--subtle)]">
-              Last updated today at 9:42 AM
+              {loading ? "Loading dashboard..." : error ? "Unable to load data" : "Live MongoDB totals"}
             </div>
           </section>
+
+          {error && (
+            <p role="alert" className="mt-6 text-sm text-red-600">{error}</p>
+          )}
 
           <section className="mt-10 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {stats.map((stat) => (
@@ -186,9 +210,9 @@ export default function AdminPage({ onSignOut }: { onSignOut: () => void }) {
                   <Icon name="star" />
                 </span>
                 <div>
-                  <div className="font-serif text-2xl">5 reports need attention</div>
+                  <div className="font-serif text-2xl">Reports are not connected yet</div>
                   <p className="mt-1 text-sm text-[var(--paper)]/65">
-                    A few community reports have been waiting for more than 24 hours.
+                    Report moderation will appear when the backend supports it.
                   </p>
                 </div>
               </div>

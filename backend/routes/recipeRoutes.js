@@ -1,6 +1,7 @@
 import express from 'express'
 import mongoose from 'mongoose'
 import Recipe from '../models/Recipe.js'
+import authGuard from '../../middleware/auth.mjs'
 
 const router = express.Router()
 const categories = new Set(['Breakfast', 'Lunch', 'Dinner', 'Snack'])
@@ -89,12 +90,8 @@ function validateRecipe(body) {
 }
 
 router.get('/', async (req, res) => {
-  const { userId } = req.query
-  if (userId !== undefined && !isObjectId(userId)) {
-    return res.status(400).json({ message: 'A valid userId is required' })
-  }
-
   try {
+    const userId = req.session?.user?.id
     const filter = userId
       ? { $or: [{ visibility: 'public' }, { userId }] }
       : { visibility: 'public' }
@@ -108,12 +105,8 @@ router.get('/', async (req, res) => {
   }
 })
 
-router.post('/', async (req, res) => {
-  const { userId } = req.body ?? {}
-  if (!isObjectId(userId)) {
-    return res.status(400).json({ message: 'A valid userId is required' })
-  }
-
+router.post('/', authGuard, async (req, res) => {
+  const userId = req.session.user.id
   const result = validateRecipe(req.body)
   if (result.error) {
     return res.status(400).json({ message: result.error })
@@ -131,10 +124,10 @@ router.post('/', async (req, res) => {
   }
 })
 
-router.put('/:id', async (req, res) => {
-  const { userId } = req.body ?? {}
-  if (!isObjectId(req.params.id) || !isObjectId(userId)) {
-    return res.status(400).json({ message: 'Valid recipe and user IDs are required' })
+router.put('/:id', authGuard, async (req, res) => {
+  const userId = req.session.user.id
+  if (!isObjectId(req.params.id)) {
+    return res.status(400).json({ message: 'A valid recipe ID is required' })
   }
 
   const result = validateRecipe(req.body)
@@ -158,10 +151,10 @@ router.put('/:id', async (req, res) => {
   }
 })
 
-router.delete('/:id', async (req, res) => {
-  const { userId } = req.body ?? {}
-  if (!isObjectId(req.params.id) || !isObjectId(userId)) {
-    return res.status(400).json({ message: 'Valid recipe and user IDs are required' })
+router.delete('/:id', authGuard, async (req, res) => {
+  const userId = req.session.user.id
+  if (!isObjectId(req.params.id)) {
+    return res.status(400).json({ message: 'A valid recipe ID is required' })
   }
 
   try {
@@ -173,6 +166,141 @@ router.delete('/:id', async (req, res) => {
   } catch (error) {
     console.error('Could not delete recipe:', error)
     return res.status(500).json({ message: 'Could not delete recipe' })
+  }
+})
+
+async function findAccessibleRecipe(req, recipeId) {
+  if (!isObjectId(recipeId)) return null
+  const recipe = await Recipe.findById(recipeId)
+  if (!recipe) return null
+
+  if (recipe.visibility === 'public') return recipe
+  if (req.session?.user?.id && recipe.userId.toString() === req.session.user.id) return recipe
+  return null
+}
+
+router.post('/:id/like', authGuard, async (req, res) => {
+  try {
+    const recipe = await findAccessibleRecipe(req, req.params.id)
+    if (!recipe) return res.status(404).json({ message: 'Recipe not found' })
+
+    const userId = req.session.user.id
+    const alreadyLiked = recipe.likedBy.some((id) => id.toString() === userId)
+    if (alreadyLiked) {
+      recipe.likedBy = recipe.likedBy.filter((id) => id.toString() !== userId)
+    } else {
+      recipe.likedBy.push(userId)
+    }
+    await recipe.save()
+
+    return res.json({
+      liked: !alreadyLiked,
+      likes: recipe.likedBy.length,
+    })
+  } catch (error) {
+    console.error('Could not update recipe like:', error)
+    return res.status(500).json({ message: 'Could not update recipe like' })
+  }
+})
+
+router.post('/:id/favourite', authGuard, async (req, res) => {
+  try {
+    const recipe = await findAccessibleRecipe(req, req.params.id)
+    if (!recipe) return res.status(404).json({ message: 'Recipe not found' })
+
+    const userId = req.session.user.id
+    const alreadySaved = recipe.savedBy.some((id) => id.toString() === userId)
+    if (alreadySaved) {
+      recipe.savedBy = recipe.savedBy.filter((id) => id.toString() !== userId)
+    } else {
+      recipe.savedBy.push(userId)
+    }
+    await recipe.save()
+    return res.json({ saved: !alreadySaved })
+  } catch (error) {
+    console.error('Could not update favourite:', error)
+    return res.status(500).json({ message: 'Could not update favourite' })
+  }
+})
+
+router.post('/:id/comments', authGuard, async (req, res) => {
+  const { text, rating } = req.body ?? {}
+  if (typeof text !== 'string' || !text.trim() || text.trim().length > 2000) {
+    return res.status(400).json({ message: 'Comment text must be between 1 and 2000 characters' })
+  }
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+    return res.status(400).json({ message: 'Rating must be between 1 and 5' })
+  }
+
+  try {
+    const recipe = await findAccessibleRecipe(req, req.params.id)
+    if (!recipe) return res.status(404).json({ message: 'Recipe not found' })
+
+    recipe.comments.push({
+      userId: req.session.user.id,
+      text: text.trim(),
+      rating,
+    })
+    await recipe.save()
+    return res.status(201).json({ comment: recipe.comments[recipe.comments.length - 1] })
+  } catch (error) {
+    console.error('Could not add comment:', error)
+    return res.status(500).json({ message: 'Could not add comment' })
+  }
+})
+
+router.put('/:id/comments/:commentId', authGuard, async (req, res) => {
+  const { text, rating } = req.body ?? {}
+  if (!isObjectId(req.params.id) || !isObjectId(req.params.commentId)) {
+    return res.status(400).json({ message: 'Valid recipe and comment IDs are required' })
+  }
+  if (typeof text !== 'string' || !text.trim() || text.trim().length > 2000) {
+    return res.status(400).json({ message: 'Comment text must be between 1 and 2000 characters' })
+  }
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+    return res.status(400).json({ message: 'Rating must be between 1 and 5' })
+  }
+
+  try {
+    const recipe = await findAccessibleRecipe(req, req.params.id)
+    if (!recipe) return res.status(404).json({ message: 'Recipe not found' })
+
+    const comment = recipe.comments.id(req.params.commentId)
+    if (!comment || comment.userId.toString() !== req.session.user.id) {
+      return res.status(404).json({ message: 'Comment not found for this user' })
+    }
+    comment.text = text.trim()
+    comment.rating = rating
+    comment.updatedAt = new Date()
+    await recipe.save()
+    return res.json({ comment })
+  } catch (error) {
+    console.error('Could not update comment:', error)
+    return res.status(500).json({ message: 'Could not update comment' })
+  }
+})
+
+router.delete('/:id/comments/:commentId', authGuard, async (req, res) => {
+  if (!isObjectId(req.params.id) || !isObjectId(req.params.commentId)) {
+    return res.status(400).json({ message: 'Valid recipe and comment IDs are required' })
+  }
+
+  try {
+    const recipe = await findAccessibleRecipe(req, req.params.id)
+    if (!recipe) return res.status(404).json({ message: 'Recipe not found' })
+
+    const comment = recipe.comments.id(req.params.commentId)
+    if (!comment || comment.userId.toString() !== req.session.user.id) {
+      return res.status(404).json({ message: 'Comment not found for this user' })
+    }
+    recipe.comments = recipe.comments.filter(
+      (item) => item._id.toString() !== req.params.commentId,
+    )
+    await recipe.save()
+    return res.json({ message: 'Comment deleted' })
+  } catch (error) {
+    console.error('Could not delete comment:', error)
+    return res.status(500).json({ message: 'Could not delete comment' })
   }
 })
 

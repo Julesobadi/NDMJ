@@ -1,5 +1,7 @@
-import type { Ingredient, Recipe } from './types'
-import { recipes } from './data/recipes'
+import type { Ingredient, Recipe, RecipeComment } from './types'
+
+export const fallbackRecipeImage =
+  'https://images.unsplash.com/photo-1543353071-873f17a7a088?auto=format&fit=crop&w=1200&q=85'
 
 export type ApiRecipe = {
   _id: string
@@ -11,6 +13,16 @@ export type ApiRecipe = {
   recipeImage: string
   visibility: 'public' | 'private'
   userId: string
+  likedBy?: string[]
+  savedBy?: string[]
+  comments?: Array<{
+    _id: string
+    userId: string
+    text: string
+    rating: number
+    createdAt?: string
+    updatedAt?: string
+  }>
 }
 
 export async function apiRequest<T>(
@@ -22,10 +34,14 @@ export async function apiRequest<T>(
     headers.set('Content-Type', 'application/json')
   }
 
-  const response = await fetch(`/api${path}`, { ...options, headers })
-  const body = await response.json() as T & { message?: string }
+  const response = await fetch(`/api${path}`, {
+    ...options,
+    headers,
+    credentials: options.credentials ?? 'include',
+  })
+  const body = await response.json() as T & { message?: string; error?: string }
   if (!response.ok) {
-    throw new Error(body.message || `Request failed (${response.status})`)
+    throw new Error(body.message || body.error || `Request failed (${response.status})`)
   }
   return body
 }
@@ -36,19 +52,27 @@ export function toUiRecipe(recipe: ApiRecipe, currentUserId: string | null): Rec
     id: recipe._id,
     title: recipe.recipeName,
     author: ownerName,
-    initials: ownerName === 'You' ? 'JD' : 'HC',
-    category: recipe.category,
+    initials: ownerName === 'You' ? 'Y' : 'HC',    category: recipe.category,
     time: `${recipe.prepTime} min`,
-    likes: 0,
-    comments: 0,
-    image: recipe.recipeImage || recipes[0].image,
+    likes: recipe.likedBy?.length ?? 0,
+    comments: recipe.comments?.length ?? 0,
+    image: recipe.recipeImage || fallbackRecipeImage,
     own: recipe.userId === currentUserId,
     ingredients: recipe.ingredients.map((ingredient): Ingredient => ({
       name: ingredient.name,
       amount: String(ingredient.quantity),
       unit: ingredient.unit,
     })),
+    steps: recipe.instructions.split(/\r?\n/).map((step) => step.trim()).filter(Boolean),
     instructions: recipe.instructions,
     visibility: recipe.visibility,
+    commentsList: (recipe.comments ?? []).map((comment): RecipeComment => ({
+      id: comment._id,
+      userId: comment.userId,
+      text: comment.text,
+      rating: comment.rating,
+      createdAt: comment.createdAt,
+      updatedAt: comment.updatedAt,
+    })),
   }
 }

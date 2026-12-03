@@ -18,10 +18,11 @@ export function sanitizeBody(req, res, next) {
 }
 
 export default function authGuard(req, res, next) {
-  if (!['POST','PUT','DELETE'].includes(req.method)) return next();
+  if (req.session?.user) {
+    return next()
+  }
 
-  // Check req.session.user
-  if (req.session && req.session.user) return next();
-
-  res.status(401).json({ error: "You're not logged in." });
+  return res.status(401).json({
+    error: "You're not logged in.",
+  })
 }

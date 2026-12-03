@@ -7,14 +7,14 @@ This combines your supplied Figma-exported frontend with an Express API and Mong
 1. Install Node.js 24.
 2. Open this folder in VS Code.
 3. In the terminal, run `npm install`.
-4. Ensure `backend/.env` contains `MONGODB_URI` and run `npm run dev:backend`. The backend connects to MongoDB before listening.
+4. Ensure `backend/.env` contains `MONGODB_URI` and a private `SESSION_SECRET`, then run `npm run dev:backend`. The backend connects to MongoDB before listening.
 5. Open a second terminal in this same folder and run `npm run dev:frontend`.
 6. Open http://localhost:5173 to see the exported design.
 7. Open http://localhost:5173/api/health to verify the frontend development proxy reaches Express.
 
 ## Important limits
 
-The login and social sign-in buttons are still prototype navigation, not real authentication. Recipe creation, editing, deletion, and loading use the Express API and MongoDB when a MongoDB user ID is supplied. When real login is added, pass the returned user ID to `AuthScreen.onEnter(userId)` in `frontend/src/App.tsx`. The ID is currently passed from the frontend in the request body as a placeholder because authentication has not been implemented. This is not secure: do not deploy or use it for real accounts until the backend derives the user ID from verified authentication instead. Likes, saves, image file uploads, and comments are not persisted.
+Email registration and login are implemented. Passwords are stored as bcrypt hashes and login sessions are stored in MongoDB. Recipe creation, editing, and deletion require that session; the backend derives recipe ownership from it rather than trusting a user ID sent by the browser. Set a long, random `SESSION_SECRET` in `backend/.env` and keep that file private. Set `ADMIN_PASSWORD` there to bootstrap the `admin@admin.admin` admin account; the password is hashed before it is saved. The requested development password is weak and must not be used on an internet-facing deployment. Google and Facebook sign-in are placeholders. Likes, saves, image file uploads, and comments are not persisted.
 
 The exported interface contains features beyond your agreed scope, including social sign-in, ratings and follower text. Their presence is a design placeholder, not a requirement to implement them. Decide which to remove as your team develops the application.
 
@@ -27,6 +27,7 @@ Images load from Unsplash and fonts from Google Fonts, as in the export. An inte
 - `frontend/src/main.tsx`: React entry point.
 - `frontend/vite.config.js`: build setup and local `/api` proxy to port 3000.
 - `backend/server.js`: loads `backend/.env`, connects to MongoDB, and mounts the recipe API.
+- `backend/routes/authRoutes.js` and `backend/models/User.js`: email registration, login, and user records.
 - `backend/routes/recipeRoutes.js`: validates recipe data and provides list/create/update/delete endpoints.
 - `backend/models/Recipe.js`: MongoDB recipe schema, including the required `userId` reference.
 
