@@ -46,7 +46,35 @@ export default function App() {
   ])
   const [previewScreen, setPreviewScreen] =
     useState<PreviewScreen>("login")
+  async function toggleTheme() {
+  const nextDark = !dark
 
+  if (!currentUserId) {
+    setDark(nextDark)
+    return
+  }
+
+  try {
+    const response = await fetch('/api/auth/preferences', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({
+        theme: nextDark ? 'dark' : 'light',
+      }),
+    })
+
+    const result = await response.json()
+
+    if (!response.ok) {
+      throw new Error(result.error || 'Could not save theme.')
+    }
+
+    setDark(result.theme === 'dark')
+  } catch (error) {
+    alert(error instanceof Error ? error.message : 'Could not save theme.')
+  }
+}
   useEffect(() => {
     let active = true
 
@@ -66,11 +94,14 @@ export default function App() {
         }
 
         const result = await response.json() as {
-          profile: { profilePictureUrl: string }
+          profile: { profilePictureUrl: string 
+            theme: 'light' | 'dark'
+          }
         }
 
         if (active) {
           setCurrentUserPhoto(result.profile.profilePictureUrl || '')
+          setDark(result.profile.theme === 'dark')
         }
       } catch (error) {
         if (active) {
@@ -511,7 +542,7 @@ if (viewer === "admin") {
             <IconButton
               icon={dark ? "sun" : "moon"}
               label="Toggle color theme"
-              onClick={() => setDark(!dark)}
+              onClick={() => { void toggleTheme() }}
             />
             {isGuest ? (
               <>
