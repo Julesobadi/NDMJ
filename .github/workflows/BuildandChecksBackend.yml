@@ -19,7 +19,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm tsc --noEmit -p frontend/tscofig.json
+      - run: npx tsc --noEmit -p frontend/tsconfig.json
       - run: npm run build
       - run: npm run check
       
