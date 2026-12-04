@@ -226,4 +226,34 @@ if (profilePictureUrl) {
   }
 })
 
+router.patch('/preferences', authGuard, async (req, res) => {
+  const { theme } = req.body ?? {}
+
+  if (theme !== 'light' && theme !== 'dark') {
+    return res.status(400).json({
+      error: 'Theme must be light or dark.',
+    })
+  }
+
+  try {
+    const user = await User.findByIdAndUpdate(
+      req.session.user.id,
+      { $set: { theme } },
+      { new: true, runValidators: true },
+    ).select('theme')
+
+    if (!user) {
+      return res.status(404).json({ error: 'Account not found.' })
+    }
+
+    return res.json({ theme: user.theme })
+  } catch (error) {
+    console.error('Could not save preferences:', error.message)
+
+    return res.status(500).json({
+      error: 'Could not save your preference.',
+    })
+  }
+})
+
 export default router
