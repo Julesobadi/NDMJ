@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 import User from './models/User.js'
 import recipeRoutes from './routes/recipeRoutes.js'
 import authRoutes from './routes/authRoutes.js'
+import adminRoutes from './routes/AdminRoutes.js'
 
 dotenv.config({ path: fileURLToPath(new URL('./.env', import.meta.url)) })
 
@@ -77,6 +78,7 @@ async function start() {
     },
   }))
   app.use('/api/auth', authRoutes)
+  app.use('/api/admin', adminRoutes)
   app.use('/api/recipes', recipeRoutes)
 
   app.listen(port, () => {
