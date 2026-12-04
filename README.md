@@ -14,7 +14,9 @@ This combines your supplied Figma-exported frontend with an Express API and Mong
 
 ## Important limits
 
-Email registration and login are implemented. Passwords are stored as bcrypt hashes and login sessions are stored in MongoDB. Recipe creation, editing, and deletion require that session; the backend derives recipe ownership from it rather than trusting a user ID sent by the browser. Set a long, random `SESSION_SECRET` in `backend/.env` and keep that file private. Set `ADMIN_PASSWORD` there to bootstrap the `admin@admin.admin` admin account; the password is hashed before it is saved. The requested development password is weak and must not be used on an internet-facing deployment. Google and Facebook sign-in are placeholders. Likes, saves, image file uploads, and comments are not persisted.
+Email registration and login are implemented. Passwords are stored as bcrypt hashes and login sessions are stored in MongoDB. Recipe creation, editing, and deletion require that session; the backend derives recipe ownership from it rather than trusting a user ID sent by the browser. Set a long, random `SESSION_SECRET` in `backend/.env` and keep that file private. Set `ADMIN_PASSWORD` there to bootstrap the `admin@admin.admin` admin account; the password is hashed before it is saved. The requested development password is weak and must not be used on an internet-facing deployment. Google and Facebook sign-in are placeholders. Likes, saves, and comments are not persisted.
+
+Profile and recipe photos upload to Cloudinary with the `ndmj-profile-photos` unsigned preset. Recipe photos are saved with the recipe in MongoDB after the upload completes.
 
 The exported interface contains features beyond your agreed scope, including social sign-in, ratings and follower text. Their presence is a design placeholder, not a requirement to implement them. Decide which to remove as your team develops the application.
 
