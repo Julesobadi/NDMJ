@@ -1,0 +1,62 @@
+name: Cypress End-to-End Tests
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, test/cypress]
+
+permissions:
+  contents: read
+
+jobs:
+  cypress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      mongo:
+        image: mongo:8.0
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand({ping: 1}).ok' | grep -qx 1"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Install Cypress binary
+        working-directory: frontend
+        run: npx cypress install
+
+      - name: Start the app and run Cypress
+        env:
+          NODE_ENV: test
+          PORT: '3000'
+          MONGODB_URI: mongodb://127.0.0.1:27017/ndmj_cypress
+          SESSION_SECRET: cypress-ci-only-session-secret
+        run: |
+          npm start --workspace backend > "$RUNNER_TEMP/ndmj-backend.log" 2>&1 &
+          npm run dev --workspace frontend -- --host 127.0.0.1 --port 5174 > "$RUNNER_TEMP/ndmj-frontend.log" 2>&1 &
+
+          curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 2 --max-time 5 http://127.0.0.1:3000/api/health
+          curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 2 --max-time 5 http://127.0.0.1:5174/ > /dev/null
+
+          cd frontend
+          npx cypress run --config baseUrl=http://127.0.0.1:5174
+
+      - name: Show app logs if the run fails
+        if: failure()
+        run: |
+          for log in "$RUNNER_TEMP/ndmj-backend.log" "$RUNNER_TEMP/ndmj-frontend.log"; do
+            if [ -f "$log" ]; then cat "$log"; fi
+          done
