@@ -13,6 +13,19 @@ import adminRoutes from './routes/AdminRoutes.js'
 dotenv.config({ path: fileURLToPath(new URL('./.env', import.meta.url)) })
 
 const app = express()
+app.use('/api', (req, res, next) => {
+  const startedAt = Date.now()
+
+  res.once('finish', () => {
+    const route = req.route?.path
+    const path = typeof route === 'string'
+  ? `${req.baseUrl || ''}${route}`.replace(/\/$/, '') || '/'
+  : '/api'
+    console.log(`${req.method} ${path} ${res.statusCode} ${Date.now() - startedAt}ms`)
+  })
+
+  next()
+})
 const port = process.env.PORT || 3000
 
 app.set('trust proxy', 1)
