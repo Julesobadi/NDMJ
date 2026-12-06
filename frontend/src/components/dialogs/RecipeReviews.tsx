@@ -46,15 +46,21 @@ export default function RecipeReviews({
           <div className="space-y-5">
             {comments.map((comment) => {
               const ownComment = comment.userId === currentUserId
+              const authorName = comment.authorName || (ownComment ? 'You' : 'Unknown user')
               const editing = editingCommentId === comment.id
               return (
                 <div key={comment.id} className="flex gap-3">
                   <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--sage)] text-xs font-bold">
-                    {ownComment ? 'YOU' : 'HC'}
+                    {authorName
+                      .split(/\s+/)
+                      .filter(Boolean)
+                      .slice(0, 2)
+                      .map((part) => part[0]?.toUpperCase())
+                      .join('') || 'U'}
                   </span>
                   <div className="flex-1 rounded-2xl bg-[var(--muted)] p-4 text-sm">
                     <div className="flex items-center justify-between">
-                      <b>{ownComment ? 'You' : 'Home cook'}</b>
+                      <b>{authorName}</b>
                       <span className="flex text-[var(--accent)]">
                         {[1, 2, 3, 4, 5].map((star) => (
                           <span key={star} className={star <= comment.rating ? 'text-[var(--accent)]' : 'text-[var(--line)]'}>
