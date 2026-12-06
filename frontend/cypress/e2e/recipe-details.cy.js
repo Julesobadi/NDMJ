@@ -2,7 +2,7 @@ describe('Recipe details', () => {
   it('shows comments saved for the opened recipe', () => {
     const email = `recipe-details-${Date.now()}@example.com`
     const password = 'TestPass123!'
-    const recipeName = 'Cypress Comment Recipe'
+    const recipeName = `Cypress Comment Recipe ${Date.now()}`
     const commentText = 'This is a real saved recipe comment.'
 
     cy.request('POST', '/api/auth/register', {

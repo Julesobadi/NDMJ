@@ -26,14 +26,30 @@ describe('Guest browsing', () => {
     cy.contains('Try another search or category.').should('not.exist')
   })
 
-    it.skip('lets a guest find a recipe and view its ingredients', () => {
-    const recipeTitle = 'YOUR PUBLIC RECIPE TITLE'
+  it('requires guests to sign in before opening a recipe', () => {
+    const email = `guest-browse-${Date.now()}@example.com`
+    const password = 'TestPass123!'
+
+    cy.request('POST', '/api/auth/register', {
+      name: 'Cypress Guest Setup',
+      email,
+      password,
+    }).its('status').should('eq', 201)
+    cy.request('POST', '/api/auth/login', { email, password })
+      .its('status').should('eq', 200)
+    cy.request('POST', '/api/recipes', {
+      recipeName: `Cypress Guest Recipe ${Date.now()}`,
+      category: 'Breakfast',
+      prepTime: 10,
+      ingredients: [{ name: 'Bread', quantity: 1, unit: 'pcs' }],
+      instructions: 'Toast the bread.',
+      visibility: 'public',
+    }).its('status').should('eq', 201)
+    cy.request('POST', '/api/auth/logout').its('status').should('eq', 200)
 
     cy.visit('/')
-    cy.get('input[placeholder="Search recipes, ingredients..."]')
-      .type(recipeTitle)
-    cy.contains(recipeTitle).should('be.visible').click()
-    cy.contains(/^Ingredients$/i).should('be.visible')
+    cy.get('button[aria-label^="Open "]').first().click()
+    cy.get('input[name="email"]').should('be.visible')
+    cy.get('input[name="password"]').should('be.visible')
   })
-  
 })

@@ -46,7 +46,7 @@ export default function RecipeCard({
         {!readOnly && (
           <IconButton
             icon="bookmark"
-            label="Save recipe"
+            label={saved ? 'Remove from favourites' : 'Save recipe'}
             active={saved}
             onClick={onSave}
             className="absolute right-4 top-4 shadow-sm"
@@ -92,7 +92,9 @@ export default function RecipeCard({
             ) : (
               <>
                 <button
+                  type="button"
                   onClick={onLike}
+                  aria-label={liked ? `Unlike ${recipe.title}` : `Like ${recipe.title}`}
                   className={`flex items-center gap-1.5 transition ${
                     liked ? "text-[var(--accent)]" : "hover:text-[var(--ink)]"
                   }`}
@@ -101,7 +103,9 @@ export default function RecipeCard({
                   <span>{recipe.likes}</span>
                 </button>
                 <button
+                  type="button"
                   onClick={onComment}
+                  aria-label={`View comments for ${recipe.title}`}
                   className="flex items-center gap-1.5 transition hover:text-[var(--ink)]"
                 >
                   <Icon name="comment" size={18} />
