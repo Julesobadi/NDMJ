@@ -35,6 +35,19 @@ Images load from Unsplash and fonts from Google Fonts, as in the export. An inte
 
 Use `npm run build` to build the frontend. Use `npm run check` for backend syntax. These are not full application tests. `npm start` starts only the backend; deployment and production API routing remain to configure.
 
+## Run end-to-end tests
+
+Use Node.js 24 and a dedicated test MongoDB database. The recipe tests create accounts and recipes, so do not point the backend at a shared or production database.
+
+1. Run `npm ci` from the project root.
+2. From `frontend`, run `npx cypress install` to install the Cypress browser.
+3. Set `MONGODB_URI` and `SESSION_SECRET` in `backend/.env` for the test database.
+4. Start the backend with `npm run dev:backend`.
+5. In a second terminal, start the frontend with `npm run dev --workspace frontend -- --host 127.0.0.1 --port 5174`.
+6. In a third terminal, run `npm run test:e2e:open --workspace frontend -- --config baseUrl=http://127.0.0.1:5174`.
+
+The Cypress specs are in `frontend/cypress/e2e`. Run them headlessly from the project root with `npm run test:e2e --workspace frontend -- --config baseUrl=http://127.0.0.1:5174`.
+
 Use npm consistently and commit package-lock.json. No secrets or node_modules are included in the ZIP. Team members can run `npm ci` for a clean installation.
 
 Preserve an honest record of the exported design and AI assistance and check your assessment rules before submission. Your team still needs to implement and test the assessed features and apply its chosen Apache licence.
