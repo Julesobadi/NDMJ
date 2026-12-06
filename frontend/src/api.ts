@@ -12,12 +12,13 @@ export type ApiRecipe = {
   instructions: string
   recipeImage: string
   visibility: 'public' | 'private'
-  userId: string
+  userId: string | { _id: string; name: string }
   likedBy?: string[]
   savedBy?: string[]
   comments?: Array<{
     _id: string
-    userId: string
+    userId: string | { _id: string; name: string }
+    authorName?: string
     text: string
     rating: number
     createdAt?: string
@@ -46,18 +47,33 @@ export async function apiRequest<T>(
   return body
 }
 
-export function toUiRecipe(recipe: ApiRecipe, currentUserId: string | null): Recipe {
-  const ownerName = recipe.userId === currentUserId ? 'You' : 'Home cook'
+export function toUiRecipe(
+  recipe: ApiRecipe,
+  currentUserId: string | null,
+  currentUserName: string | null = null,
+): Recipe {
+  const ownerId = typeof recipe.userId === 'string' ? recipe.userId : recipe.userId._id
+  const populatedOwnerName = typeof recipe.userId === 'string' ? null : recipe.userId.name
+  const ownerName = ownerId === currentUserId
+    ? (currentUserName || 'You')
+    : (populatedOwnerName || 'Unknown user')
+  const initials = ownerName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join('') || 'U'
   return {
     id: recipe._id,
     title: recipe.recipeName,
     author: ownerName,
-    initials: ownerName === 'You' ? 'Y' : 'HC',    category: recipe.category,
+    initials,
+    category: recipe.category,
     time: `${recipe.prepTime} min`,
     likes: recipe.likedBy?.length ?? 0,
     comments: recipe.comments?.length ?? 0,
     image: recipe.recipeImage || fallbackRecipeImage,
-    own: recipe.userId === currentUserId,
+    own: ownerId === currentUserId,
     ingredients: recipe.ingredients.map((ingredient): Ingredient => ({
       name: ingredient.name,
       amount: String(ingredient.quantity),
@@ -66,13 +82,20 @@ export function toUiRecipe(recipe: ApiRecipe, currentUserId: string | null): Rec
     steps: recipe.instructions.split(/\r?\n/).map((step) => step.trim()).filter(Boolean),
     instructions: recipe.instructions,
     visibility: recipe.visibility,
-    commentsList: (recipe.comments ?? []).map((comment): RecipeComment => ({
-      id: comment._id,
-      userId: comment.userId,
-      text: comment.text,
-      rating: comment.rating,
-      createdAt: comment.createdAt,
-      updatedAt: comment.updatedAt,
-    })),
+    commentsList: (recipe.comments ?? []).map((comment): RecipeComment => {
+      const commentUserId = typeof comment.userId === 'string' ? comment.userId : comment.userId._id
+      const commentAuthorName = typeof comment.userId === 'string'
+        ? (comment.authorName || (commentUserId === currentUserId ? currentUserName || 'You' : undefined))
+        : comment.userId.name
+      return {
+        id: comment._id,
+        userId: commentUserId,
+        authorName: commentAuthorName,
+        text: comment.text,
+        rating: comment.rating,
+        createdAt: comment.createdAt,
+        updatedAt: comment.updatedAt,
+      }
+    }),
   }
 }
