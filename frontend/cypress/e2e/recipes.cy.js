@@ -1,9 +1,9 @@
-function registerAndSignIn() {
+function registerAndSignIn(name) {
   const email = `cypress-recipes-${Date.now()}-${Math.random().toString(16).slice(2)}@example.com`
   const password = 'TestPass123!'
 
   cy.request('POST', '/api/auth/register', {
-    name: 'Cypress Recipe Tester',
+    name,
     email,
     password,
   }).its('status').should('eq', 201)
@@ -17,8 +17,9 @@ describe('Recipe management', () => {
   it('creates, opens, updates, and deletes a recipe', () => {
     const recipeName = `Cypress Banana Bread ${Date.now()}`
     const updatedRecipeName = `${recipeName} Updated`
+    const authorName = `Cypress Recipe Tester ${Date.now()}`
 
-    registerAndSignIn()
+    registerAndSignIn(authorName)
     cy.intercept('POST', '**/api/recipes').as('createRecipe')
     cy.intercept('PUT', '**/api/recipes/*').as('updateRecipe')
     cy.intercept('DELETE', '**/api/recipes/*').as('deleteRecipe')
@@ -37,13 +38,14 @@ describe('Recipe management', () => {
     cy.contains('button', /^Publish recipe$/i).click()
 
     cy.wait('@createRecipe').its('response.statusCode').should('eq', 201)
+    cy.contains('article', recipeName).should('contain.text', authorName)
     cy.get(`button[aria-label="Open ${recipeName}"]`).should('be.visible').click()
     cy.contains(/^Ingredients$/i).should('be.visible')
     cy.contains('2 pcs Banana').should('be.visible')
     cy.contains(/^Steps$/i).should('be.visible')
     cy.contains('Mash the bananas.').should('be.visible')
 
-    cy.contains('button', /^Back to recipes$/i).click()
+    cy.contains('button', /Back to recipes/i).click()
     cy.get(`button[aria-label="Edit recipe"]`).click()
     cy.get('input[name="recipeName"]').clear().type(updatedRecipeName)
     cy.contains('button', /^Save changes$/i).click()

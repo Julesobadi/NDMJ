@@ -151,7 +151,8 @@ export default function App() {
     apiRequest<{ recipes: ApiRecipe[] }>('/recipes')
       .then(({ recipes: savedRecipes }) => {
         if (active) {
-          const uiRecipes = savedRecipes.map((recipe) => toUiRecipe(recipe, currentUserId))
+          const uiRecipes = savedRecipes.map((recipe) =>
+            toUiRecipe(recipe, currentUserId, currentUserName))
           setItems(uiRecipes)
           setLiked(uiRecipes.filter((recipe) =>
             typeof recipe.id === 'string' &&
@@ -173,7 +174,7 @@ export default function App() {
     return () => {
       active = false
     }
-  }, [currentUserId])
+  }, [currentUserId, currentUserName])
 
   const shown = useMemo(
     () =>
@@ -332,7 +333,7 @@ if (viewer === "admin") {
         method: isSavedRecipe ? 'PUT' : 'POST',
         body: JSON.stringify(data),
       })
-      const savedRecipe = toUiRecipe(result.recipe, currentUserId)
+      const savedRecipe = toUiRecipe(result.recipe, currentUserId, currentUserName)
       setItems((current) => [
         savedRecipe,
         ...current.filter((recipe) => recipe.id !== savedRecipe.id),

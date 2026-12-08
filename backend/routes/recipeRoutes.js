@@ -96,6 +96,7 @@ router.get('/', async (req, res) => {
       ? { $or: [{ visibility: 'public' }, { userId }] }
       : { visibility: 'public' }
     const recipes = await Recipe.find(filter)
+      .populate('userId', 'name')
       .sort({ createdAt: -1 })
       .limit(100)
     return res.json({ recipes })
@@ -114,6 +115,7 @@ router.post('/', authGuard, async (req, res) => {
 
   try {
     const recipe = await Recipe.create({ ...result.value, userId })
+    await recipe.populate('userId', 'name')
     return res.status(201).json({ recipe })
   } catch (error) {
     if (error.name === 'ValidationError' || error.name === 'CastError') {
@@ -140,7 +142,7 @@ router.put('/:id', authGuard, async (req, res) => {
       { _id: req.params.id, userId },
       result.value,
       { new: true, runValidators: true },
-    )
+    ).populate('userId', 'name')
     if (!recipe) {
       return res.status(404).json({ message: 'Recipe not found for this user' })
     }
