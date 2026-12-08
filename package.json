@@ -8,7 +8,9 @@
     "build": "npm run build --workspace frontend",
     "start": "npm start --workspace backend",
     "check": "node --check backend/server.js",
-    "test": "npm run test --workspace=frontend"
+    "test": "npm run test --workspace=frontend",
+    "lint": "eslint 'backend/**/*.{js,mjs}' 'frontend/src/**/*.{ts,tsx}'",
+    "format:check": "prettier --check backend/server.js frontend/vite.config.js"
   },
   "workspaces": [
     "frontend",
@@ -22,5 +24,12 @@
     "dotenv": "^18.0.9",
     "mongodb": "^7.9.0",
     "mongoose": "^9.12.2"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "globals": "^17.15.0",
+    "prettier": "3.10.2",
+    "typescript-eslint": "^8.75.0"
   }
 }

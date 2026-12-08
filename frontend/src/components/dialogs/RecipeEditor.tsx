@@ -3,7 +3,6 @@ import { useState } from 'react'
 import type { Recipe, PreviewScreen, Ingredient } from '../../types'
 import Modal from '../Modal'
 import Icon from '../Icon'
-import IconButton from '../IconButton'
 import Button from '../Button'
 
 type Props = {

@@ -17,7 +17,8 @@ export type ApiRecipe = {
   savedBy?: string[]
   comments?: Array<{
     _id: string
-    userId: string
+    userId: string | { _id: string; name: string }
+    authorName?: string
     text: string
     rating: number
     createdAt?: string
@@ -52,16 +53,16 @@ export function toUiRecipe(
   currentUserName: string | null = null,
 ): Recipe {
   const ownerId = typeof recipe.userId === 'string' ? recipe.userId : recipe.userId._id
-  const ownerName = typeof recipe.userId === 'string'
-    ? (ownerId === currentUserId ? currentUserName ?? '' : '')
-    : recipe.userId.name
+  const populatedOwnerName = typeof recipe.userId === 'string' ? null : recipe.userId.name
+  const ownerName = populatedOwnerName ||
+    (ownerId === currentUserId ? currentUserName : null) ||
+    ''
   const initials = ownerName
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase())
     .join('')
-
   return {
     id: recipe._id,
     title: recipe.recipeName,
@@ -81,13 +82,20 @@ export function toUiRecipe(
     steps: recipe.instructions.split(/\r?\n/).map((step) => step.trim()).filter(Boolean),
     instructions: recipe.instructions,
     visibility: recipe.visibility,
-    commentsList: (recipe.comments ?? []).map((comment): RecipeComment => ({
-      id: comment._id,
-      userId: comment.userId,
-      text: comment.text,
-      rating: comment.rating,
-      createdAt: comment.createdAt,
-      updatedAt: comment.updatedAt,
-    })),
+    commentsList: (recipe.comments ?? []).map((comment): RecipeComment => {
+      const commentUserId = typeof comment.userId === 'string' ? comment.userId : comment.userId._id
+      const commentAuthorName = typeof comment.userId === 'string'
+        ? (comment.authorName || (commentUserId === currentUserId ? currentUserName || 'You' : undefined))
+        : comment.userId.name
+      return {
+        id: comment._id,
+        userId: commentUserId,
+        authorName: commentAuthorName,
+        text: comment.text,
+        rating: comment.rating,
+        createdAt: comment.createdAt,
+        updatedAt: comment.updatedAt,
+      }
+    }),
   }
 }

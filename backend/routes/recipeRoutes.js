@@ -97,6 +97,7 @@ router.get('/', async (req, res) => {
       : { visibility: 'public' }
     const recipes = await Recipe.find(filter)
       .populate('userId', 'name')
+      .populate('comments.userId', 'name')
       .sort({ createdAt: -1 })
       .limit(100)
     return res.json({ recipes })
@@ -115,7 +116,10 @@ router.post('/', authGuard, async (req, res) => {
 
   try {
     const recipe = await Recipe.create({ ...result.value, userId })
-    await recipe.populate('userId', 'name')
+    await recipe.populate([
+      { path: 'userId', select: 'name' },
+      { path: 'comments.userId', select: 'name' },
+    ])
     return res.status(201).json({ recipe })
   } catch (error) {
     if (error.name === 'ValidationError' || error.name === 'CastError') {
@@ -142,7 +146,10 @@ router.put('/:id', authGuard, async (req, res) => {
       { _id: req.params.id, userId },
       result.value,
       { new: true, runValidators: true },
-    ).populate('userId', 'name')
+    ).populate([
+      { path: 'userId', select: 'name' },
+      { path: 'comments.userId', select: 'name' },
+    ])
     if (!recipe) {
       return res.status(404).json({ message: 'Recipe not found for this user' })
     }
@@ -244,7 +251,13 @@ router.post('/:id/comments', authGuard, async (req, res) => {
       rating,
     })
     await recipe.save()
-    return res.status(201).json({ comment: recipe.comments[recipe.comments.length - 1] })
+    const comment = recipe.comments[recipe.comments.length - 1]
+    return res.status(201).json({
+      comment: {
+        ...comment.toObject(),
+        authorName: req.session.user.name,
+      },
+    })
   } catch (error) {
     console.error('Could not add comment:', error)
     return res.status(500).json({ message: 'Could not add comment' })
@@ -275,7 +288,12 @@ router.put('/:id/comments/:commentId', authGuard, async (req, res) => {
     comment.rating = rating
     comment.updatedAt = new Date()
     await recipe.save()
-    return res.json({ comment })
+    return res.json({
+      comment: {
+        ...comment.toObject(),
+        authorName: req.session.user.name,
+      },
+    })
   } catch (error) {
     console.error('Could not update comment:', error)
     return res.status(500).json({ message: 'Could not update comment' })

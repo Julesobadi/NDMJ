@@ -18,10 +18,13 @@ app.use('/api', (req, res, next) => {
 
   res.once('finish', () => {
     const route = req.route?.path
-    const path = typeof route === 'string'
-  ? `${req.baseUrl || ''}${route}`.replace(/\/$/, '') || '/'
-  : '/api'
-    console.log(`${req.method} ${path} ${res.statusCode} ${Date.now() - startedAt}ms`)
+    const path =
+      typeof route === 'string'
+        ? `${req.baseUrl || ''}${route}`.replace(/\/$/, '') || '/'
+        : '/api'
+    console.log(
+      `${req.method} ${path} ${res.statusCode} ${Date.now() - startedAt}ms`,
+    )
   })
 
   next()
@@ -35,7 +38,9 @@ app.use(express.json())
 async function ensureAdminUser() {
   const password = process.env.ADMIN_PASSWORD
   if (!password) {
-    console.warn('ADMIN_PASSWORD is not configured; the admin account was not created.')
+    console.warn(
+      'ADMIN_PASSWORD is not configured; the admin account was not created.',
+    )
     return
   }
   if (password.length < 8 || Buffer.byteLength(password, 'utf8') > 72) {
@@ -61,7 +66,8 @@ async function ensureAdminUser() {
 app.get('/api/health', (req, res) => {
   res.json({
     message: 'The Express backend is connected.',
-    database: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
+    database:
+      mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
   })
 })
 
@@ -75,21 +81,23 @@ async function start() {
 
   await mongoose.connect(process.env.MONGODB_URI)
   await ensureAdminUser()
-  app.use(session({
-    secret: process.env.SESSION_SECRET,
-    store: MongoStore.create({
-      client: mongoose.connection.getClient(),
-      collectionName: 'sessions',
+  app.use(
+    session({
+      secret: process.env.SESSION_SECRET,
+      store: MongoStore.create({
+        client: mongoose.connection.getClient(),
+        collectionName: 'sessions',
+      }),
+      resave: false,
+      saveUninitialized: false,
+      cookie: {
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: process.env.NODE_ENV === 'production',
+        maxAge: 7 * 24 * 60 * 60 * 1000,
+      },
     }),
-    resave: false,
-    saveUninitialized: false,
-    cookie: {
-      httpOnly: true,
-      sameSite: 'lax',
-      secure: process.env.NODE_ENV === 'production',
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    },
-  }))
+  )
   app.use('/api/auth', authRoutes)
   app.use('/api/admin', adminRoutes)
   app.use('/api/recipes', recipeRoutes)
@@ -103,4 +111,3 @@ start().catch((error) => {
   console.error('Backend startup failed:', error.message)
   process.exitCode = 1
 })
-
