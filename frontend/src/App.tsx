@@ -691,10 +691,6 @@ if (viewer === "admin") {
                     setPreviewScreen("comments")
                   }}
                   onOpen={() => {
-                    if (isGuest) {
-                      showScreen("login")
-                      return
-                    }
                     setSelectedRecipe(recipe)
                     setPreviewScreen("details")
                   }}
