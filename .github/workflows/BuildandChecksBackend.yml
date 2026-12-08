@@ -23,6 +23,8 @@ jobs:
       - run: npm run build
       - run: npm run check
       - run: npm test --workspace backend -- --coverage
+      - run: npm run lint
+      - run: npm run format:check
 
       - name: Upload backend coverage
         if: always()
