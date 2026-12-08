@@ -4,7 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 import istanbul from 'vite-plugin-istanbul'
 
 export default defineConfig({
-    plugins: [
+  plugins: [
     react(),
     tailwindcss(),
     ...(process.env.VITE_COVERAGE === 'true'
