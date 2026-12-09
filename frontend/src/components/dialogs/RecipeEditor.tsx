@@ -3,7 +3,6 @@ import { useState } from 'react'
 import type { Recipe, PreviewScreen, Ingredient } from '../../types'
 import Modal from '../Modal'
 import Icon from '../Icon'
-import IconButton from '../IconButton'
 import Button from '../Button'
 
 type Props = {
@@ -27,6 +26,8 @@ export default function RecipeEditor({ setModal, setPreviewScreen, editing, save
       ? String(initialTimeUnit === 'hours' ? editingMinutes / 60 : editingMinutes)
       : '',
   )
+  const [recipeImage, setRecipeImage] = useState(editing?.image ?? '')
+  const [uploadError, setUploadError] = useState<string | null>(null)
 
   const changePrepTimeUnit = (unit: 'minutes' | 'hours') => {
     if (prepTimeValue) {
@@ -38,6 +39,43 @@ export default function RecipeEditor({ setModal, setPreviewScreen, editing, save
     setPrepTimeUnit(unit)
   }
 
+  const uploadRecipePhoto = () => {
+    if (!window.cloudinary) {
+      setUploadError('Photo uploader is still loading. Please try again.')
+      return
+    }
+
+    setUploadError(null)
+    const widget = window.cloudinary.createUploadWidget(
+      {
+        cloudName: 'keni8bkg',
+        uploadPreset: 'ndmj-profile-photos',
+        sources: ['local'],
+        multiple: false,
+        resourceType: 'image',
+        clientAllowedFormats: ['jpg', 'jpeg', 'png', 'webp'],
+        maxImageFileSize: 2 * 1024 * 1024,
+      },
+      (error, result) => {
+        if (error) {
+          setUploadError('Could not upload the recipe photo. Please try again.')
+          return
+        }
+
+        if (result?.event === 'success') {
+          const photoUrl = result.info?.secure_url
+          if (photoUrl) {
+            setRecipeImage(photoUrl)
+            setUploadError(null)
+          } else {
+            setUploadError('Cloudinary did not return a photo URL.')
+          }
+        }
+      },
+    )
+    widget.open()
+  }
+
   return (
 <Modal
           title={editing ? "Update recipe" : "Share a recipe"}
@@ -47,17 +85,32 @@ export default function RecipeEditor({ setModal, setPreviewScreen, editing, save
           }}
         >
           <form onSubmit={saveRecipe} className="space-y-5">
-            <label className="block text-sm font-semibold">
-              Recipe photo URL (optional)
-              <input
-                name="recipeImage"
-                type="url"
-                defaultValue={editing?.image}
-                maxLength={2048}
-                placeholder="https://example.com/recipe.jpg"
-                className="mt-2 w-full rounded-2xl border border-[var(--line)] bg-transparent px-4 py-3 outline-none focus:border-[var(--accent)]"
-              />
-            </label>
+            <div className="space-y-2">
+              <span className="block text-sm font-semibold">Recipe photo (optional)</span>
+              <input type="hidden" name="recipeImage" value={recipeImage} />
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={uploadRecipePhoto}
+                className="w-full"
+              >
+                <Icon name="upload" />
+                {recipeImage ? 'Replace recipe photo' : 'Upload recipe photo'}
+              </Button>
+              {recipeImage && (
+                <img
+                  src={recipeImage}
+                  alt="Recipe photo preview"
+                  className="h-32 w-full rounded-xl object-cover"
+                />
+              )}
+              {uploadError && (
+                <p role="alert" className="text-sm text-red-700">{uploadError}</p>
+              )}
+              <p className="text-xs font-normal text-[var(--subtle)]">
+                JPEG, PNG, or WebP; maximum 2 MB.
+              </p>
+            </div>
             <label className="block text-sm font-semibold">
               Recipe name
               <input

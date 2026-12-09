@@ -151,7 +151,7 @@ export default function App() {
     apiRequest<{ recipes: ApiRecipe[] }>('/recipes')
       .then(({ recipes: savedRecipes }) => {
         if (active) {
-          const uiRecipes = savedRecipes.map((recipe) => toUiRecipe(recipe, currentUserId))
+          const uiRecipes = savedRecipes.map((recipe) => toUiRecipe(recipe, currentUserId, currentUserName))
           setItems(uiRecipes)
           setLiked(uiRecipes.filter((recipe) =>
             typeof recipe.id === 'string' &&
@@ -173,7 +173,7 @@ export default function App() {
     return () => {
       active = false
     }
-  }, [currentUserId])
+  }, [currentUserId, currentUserName])
 
   const shown = useMemo(
     () =>
@@ -332,7 +332,7 @@ if (viewer === "admin") {
         method: isSavedRecipe ? 'PUT' : 'POST',
         body: JSON.stringify(data),
       })
-      const savedRecipe = toUiRecipe(result.recipe, currentUserId)
+      const savedRecipe = toUiRecipe(result.recipe, currentUserId, currentUserName)
       setItems((current) => [
         savedRecipe,
         ...current.filter((recipe) => recipe.id !== savedRecipe.id),
@@ -414,7 +414,7 @@ if (viewer === "admin") {
   const postComment = async () => {
     if (!selectedRecipe || typeof selectedRecipe.id !== 'string' || !draftCommentText.trim()) return
     try {
-      const result = await apiRequest<{ comment: { _id: string; userId: string; text: string; rating: number; createdAt?: string; updatedAt?: string } }>(
+      const result = await apiRequest<{ comment: { _id: string; userId: string; authorName?: string; text: string; rating: number; createdAt?: string; updatedAt?: string } }>(
         `/recipes/${selectedRecipe.id}/comments`,
         {
           method: 'POST',
@@ -424,6 +424,7 @@ if (viewer === "admin") {
       const comment = {
         id: result.comment._id,
         userId: result.comment.userId,
+        authorName: result.comment.authorName,
         text: result.comment.text,
         rating: result.comment.rating,
         createdAt: result.comment.createdAt,
@@ -459,6 +460,7 @@ if (viewer === "admin") {
       const updatedComment = {
         id: commentId,
         userId: currentUserId ?? '',
+        authorName: currentUserName || 'You',
         text: draftCommentText,
         rating,
       }

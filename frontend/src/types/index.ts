@@ -32,6 +32,7 @@ export type Ingredient = { name: string; amount: string; unit: string }
 export type RecipeComment = {
   id: string
   userId: string
+  authorName?: string
   text: string
   rating: number
   createdAt?: string
