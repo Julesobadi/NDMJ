@@ -1,4 +1,5 @@
 import type { Recipe } from "../types"
+import Icon from "./Icon"
 
 type RecipeDetailsProps = {
   recipe: Recipe
@@ -9,6 +10,8 @@ export default function RecipeDetails({
   recipe,
   onBack,
 }: RecipeDetailsProps) {
+  const comments = recipe.commentsList ?? []
+
   return (
     <section className="mx-auto max-w-4xl px-5 py-10 lg:px-10">
       <button
@@ -65,6 +68,29 @@ export default function RecipeDetails({
                 </li>
               ))}
             </ol>
+          </div>
+
+          <div className="mt-8">
+            <h2 className="font-serif text-2xl">Comments ({comments.length})</h2>
+
+            {comments.length > 0 ? (
+              <ul className="mt-4 space-y-4">
+                {comments.map((comment) => (
+                  <li key={comment.id} className="border-b border-[var(--line)] pb-4 last:border-b-0">
+                    <div className="flex items-center justify-between gap-4">
+                      <span className="font-semibold">{comment.authorName || 'Member'}</span>
+                      <span className="flex shrink-0 items-center gap-1 text-sm text-[var(--accent)]" aria-label={`${comment.rating} out of 5 stars`}>
+                        <Icon name="star" size={15} />
+                        {comment.rating}/5
+                      </span>
+                    </div>
+                    <p className="mt-2 whitespace-pre-wrap text-[var(--subtle)]">{comment.text}</p>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-4 text-[var(--subtle)]">No comments yet.</p>
+            )}
           </div>
         </div>
       </article>
