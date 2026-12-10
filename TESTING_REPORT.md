@@ -31,4 +31,9 @@ CI runs ESLint for backend JavaScript and frontend TypeScript/React source files
 
 The Cypress suite creates isolated accounts and recipes through the API, then verifies user-facing behavior in the browser. It does not replace a broader set of independent recipe-route integration tests. The automated checks currently run on the listed branch and pull-request events, but whether GitHub requires them before merge depends on repository branch-protection settings.
 
-The [GitHub Actions run list](https://github.com/Julesobadi/NDMJ/actions) is the evidence location. Add direct links to successful build and Cypress runs after the first run of this workflow revision; no result is claimed here before that run completes. Locally, the Storybook dependency check, TypeScript check, production build, backend syntax check, both frontend tests, all six backend tests, ESLint, and Prettier checks passed on Node.js 26. The Cypress suite was not run locally; the CI workflow provides a temporary MongoDB service and should be used for the repeatable E2E result.
+The team observed these successful GitHub Actions runs:
+
+- [Build and backend checks](https://github.com/Julesobadi/NDMJ/actions/runs/48570627859)
+- [Cypress end-to-end tests](https://github.com/Julesobadi/NDMJ/actions/runs/48570628078)
+
+Open each run for detailed logs and its uploaded artifacts. Locally, the Storybook dependency check, TypeScript check, production build, backend syntax check, both frontend tests, all six backend tests, ESLint, and Prettier checks passed on Node.js 26. The Cypress suite was not run locally; the CI workflow provides a temporary MongoDB service and its successful run above is the repeatable E2E evidence.
