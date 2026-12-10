@@ -11,13 +11,13 @@ The workflows use Node.js 24 and install the locked dependencies with `npm ci`.
 
 ## Automated checks
 
-The build workflow runs the frontend TypeScript check, production frontend build, backend entry-point syntax check, and Vitest backend tests with V8 coverage. Backend coverage output is uploaded as a GitHub Actions artifact for 14 days.
+The build workflow verifies the Storybook dependency, runs the frontend Vitest suite, checks TypeScript, builds the production frontend, checks backend entry-point syntax, and runs backend Vitest tests with V8 coverage. Backend coverage output is uploaded as a GitHub Actions artifact for 14 days.
 
 The Cypress workflow starts a temporary MongoDB service, the Express backend, and the Vite frontend. It seeds a public recipe and runs Cypress against the running application. Frontend Istanbul instrumentation is enabled for this job. Cypress videos, screenshots, and generated coverage output are uploaded as artifacts for 14 days, including when a job fails.
 
 ## Test levels and rationale
 
-- **Unit tests:** `backend/tests/authGuard.test.js` checks logged-in and logged-out session behavior. These are fast checks of a small backend responsibility.
+- **Unit tests:** `frontend/src/api.test.ts` checks recipe-to-UI data mapping and fallback values. `backend/tests/authGuard.test.js` checks logged-in and logged-out session behavior. These are fast checks of small responsibilities.
 - **API/integration tests:** `backend/tests/authRoutes.test.js` uses Supertest to check that unauthenticated profile and preference requests are rejected. Cypress setup and assertions also exercise the real Express API with a temporary MongoDB database.
 - **Acceptance/end-to-end tests:** Cypress runs the app in a browser. It covers guest browsing and read-only public recipe details, account flows, opening a recipe with its persisted comments, liking and favouriting a recipe, managing one's own comment, and restricting a private recipe to its owner. Browser tests complement rather than replace focused backend tests.
 
@@ -31,4 +31,4 @@ CI runs ESLint for backend JavaScript and frontend TypeScript/React source files
 
 The Cypress suite creates isolated accounts and recipes through the API, then verifies user-facing behavior in the browser. It does not replace a broader set of independent recipe-route integration tests. The automated checks currently run on the listed branch and pull-request events, but whether GitHub requires them before merge depends on repository branch-protection settings.
 
-The [GitHub Actions run list](https://github.com/Julesobadi/NDMJ/actions) is the evidence location. Add direct links to successful build and Cypress runs after the first run of this workflow revision; no result is claimed here before that run completes. Locally, the TypeScript check, production build, backend syntax check, all six backend tests, ESLint, and Prettier checks passed on Node.js 26. The Cypress suite was not run locally; the CI workflow provides a temporary MongoDB service and should be used for the repeatable E2E result.
+The [GitHub Actions run list](https://github.com/Julesobadi/NDMJ/actions) is the evidence location. Add direct links to successful build and Cypress runs after the first run of this workflow revision; no result is claimed here before that run completes. Locally, the Storybook dependency check, TypeScript check, production build, backend syntax check, both frontend tests, all six backend tests, ESLint, and Prettier checks passed on Node.js 26. The Cypress suite was not run locally; the CI workflow provides a temporary MongoDB service and should be used for the repeatable E2E result.

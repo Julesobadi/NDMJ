@@ -1,0 +1,13 @@
+import { definePreview } from '@storybook/react-vite'
+import addonA11y from '@storybook/addon-a11y'
+import addonDocs from '@storybook/addon-docs'
+import addonMsw from 'msw-storybook-addon'
+
+export default definePreview({
+  addons: [
+    addonA11y(),
+    addonDocs(),
+    addonMsw(),
+  ],
+})
+

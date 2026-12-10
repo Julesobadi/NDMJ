@@ -173,7 +173,7 @@ export default function App() {
     return () => {
       active = false
     }
-  }, [currentUserId])
+  }, [currentUserId, currentUserName])
 
   const shown = useMemo(
     () =>

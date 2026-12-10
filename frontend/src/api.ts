@@ -54,15 +54,15 @@ export function toUiRecipe(
 ): Recipe {
   const ownerId = typeof recipe.userId === 'string' ? recipe.userId : recipe.userId._id
   const populatedOwnerName = typeof recipe.userId === 'string' ? null : recipe.userId.name
-  const ownerName = ownerId === currentUserId
-    ? (currentUserName || 'You')
-    : (populatedOwnerName || 'Unknown user')
+  const ownerName = populatedOwnerName ||
+    (ownerId === currentUserId ? currentUserName : null) ||
+    ''
   const initials = ownerName
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase())
-    .join('') || 'U'
+    .join('')
   return {
     id: recipe._id,
     title: recipe.recipeName,
