@@ -28,8 +28,10 @@ describe('Recipe social features', () => {
     cy.get('button[aria-label="Open profile"]').should('be.visible')
     cy.get(`button[aria-label="Like ${recipeName}"]`).click()
     cy.get(`button[aria-label="Unlike ${recipeName}"]`).should('be.visible')
-    cy.get('button[aria-label="Save recipe"]').click()
-    cy.get('button[aria-label="Remove from favourites"]').should('be.visible')
+    cy.contains('article', recipeName).within(() => {
+      cy.get('button[aria-label="Save recipe"]').click()
+      cy.get('button[aria-label="Remove from favourites"]').should('be.visible')
+    })
 
     cy.get(`button[aria-label="View comments for ${recipeName}"]`).click()
     cy.get('textarea[placeholder="What did you think of this recipe?"]')
