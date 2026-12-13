@@ -9,12 +9,14 @@ type Props = {
   setPreviewScreen: Dispatch<SetStateAction<PreviewScreen>>
   comments: RecipeComment[]
   currentUserId: string | null
+  error: string | null
   draftText: string
   setDraftText: Dispatch<SetStateAction<string>>
   editingCommentId: string | null
   setEditingCommentId: Dispatch<SetStateAction<string | null>>
   rating: number
   setRating: Dispatch<SetStateAction<number>>
+  commentSubmitting: boolean
   onPost: () => void
   onUpdate: (commentId: string) => void
   onDelete: (commentId: string) => void
@@ -25,12 +27,14 @@ export default function RecipeReviews({
   setPreviewScreen,
   comments,
   currentUserId,
+  error,
   draftText,
   setDraftText,
   editingCommentId,
   setEditingCommentId,
   rating,
   setRating,
+  commentSubmitting,
   onPost,
   onUpdate,
   onDelete,
@@ -44,20 +48,33 @@ export default function RecipeReviews({
           }}
         >
           <div className="space-y-5">
+            {error && (
+              <p role="alert" className="rounded-xl bg-red-100 px-4 py-3 text-sm text-red-800">
+                {error}
+              </p>
+            )}
             {comments.map((comment) => {
               const ownComment = comment.userId === currentUserId
               const authorName = comment.authorName || (ownComment ? 'You' : 'Unknown user')
               const editing = editingCommentId === comment.id
               return (
                 <div key={comment.id} className="flex gap-3">
-                  <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--sage)] text-xs font-bold">
-                    {authorName
-                      .split(/\s+/)
-                      .filter(Boolean)
-                      .slice(0, 2)
-                      .map((part) => part[0]?.toUpperCase())
-                      .join('') || 'U'}
-                  </span>
+                  <div className="grid size-9 shrink-0 aspect-square place-items-center overflow-hidden rounded-full bg-[var(--sage)] text-xs font-bold">
+                    {comment.authorProfilePictureUrl ? (
+                      <img
+                        src={comment.authorProfilePictureUrl}
+                        alt={`${authorName}'s profile`}
+                        className="block size-full object-cover"
+                      />
+                    ) : (
+                      authorName
+                        .split(/\s+/)
+                        .filter(Boolean)
+                        .slice(0, 2)
+                        .map((part) => part[0]?.toUpperCase())
+                        .join('') || 'U'
+                    )}
+                  </div>
                   <div className="flex-1 rounded-2xl bg-[var(--muted)] p-4 text-sm">
                     <div className="flex items-center justify-between">
                       <b>{authorName}</b>
@@ -105,7 +122,7 @@ export default function RecipeReviews({
                   <div className="mb-2 text-sm font-semibold">Your rating</div>
                   <div className="flex gap-1">
                     {[1, 2, 3, 4, 5].map((star) => (
-                      <button key={star} onClick={() => setRating(star)} aria-label={`${star} star rating`} className={star <= rating ? "text-[var(--accent)]" : "text-[var(--line)]"}>
+                      <button key={star} disabled={commentSubmitting} onClick={() => setRating(star)} aria-label={`${star} star rating`} className={star <= rating ? "text-[var(--accent)]" : "text-[var(--line)]"}>
                         <Icon name="star" size={26} />
                       </button>
                     ))}
@@ -114,6 +131,7 @@ export default function RecipeReviews({
                 <textarea
                   autoFocus
                   rows={3}
+                  disabled={commentSubmitting}
                   value={draftText}
                   onChange={(event) => setDraftText(event.target.value)}
                   placeholder="What did you think of this recipe?"
@@ -121,9 +139,10 @@ export default function RecipeReviews({
                 />
                 <Button
                   onClick={onPost}
+                  disabled={commentSubmitting || !draftText.trim()}
                   className="w-full"
                 >
-                  Post review
+                  {commentSubmitting ? 'Posting...' : 'Post review'}
                 </Button>
               </>
             )}

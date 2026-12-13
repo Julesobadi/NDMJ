@@ -12,12 +12,12 @@ export type ApiRecipe = {
   instructions: string
   recipeImage: string
   visibility: 'public' | 'private'
-  userId: string | { _id: string; name: string }
+  userId: string | { _id: string; name: string; profilePictureUrl?: string }
   likedBy?: string[]
   savedBy?: string[]
   comments?: Array<{
     _id: string
-    userId: string | { _id: string; name: string }
+    userId: string | { _id: string; name: string; profilePictureUrl?: string }
     authorName?: string
     text: string
     rating: number
@@ -68,6 +68,9 @@ export function toUiRecipe(
     title: recipe.recipeName,
     author: ownerName,
     initials,
+    authorProfilePictureUrl: typeof recipe.userId === 'string'
+      ? undefined
+      : recipe.userId.profilePictureUrl,
     category: recipe.category,
     time: `${recipe.prepTime} min`,
     likes: recipe.likedBy?.length ?? 0,
@@ -91,6 +94,9 @@ export function toUiRecipe(
         id: comment._id,
         userId: commentUserId,
         authorName: commentAuthorName,
+        authorProfilePictureUrl: typeof comment.userId === 'string'
+          ? undefined
+          : comment.userId.profilePictureUrl,
         text: comment.text,
         rating: comment.rating,
         createdAt: comment.createdAt,

@@ -3,6 +3,7 @@ export type Recipe = {
   title: string
   author: string
   initials: string
+  authorProfilePictureUrl?: string
   category: string
   time: string
   likes: number
@@ -33,6 +34,7 @@ export type RecipeComment = {
   id: string
   userId: string
   authorName?: string
+  authorProfilePictureUrl?: string
   text: string
   rating: number
   createdAt?: string
