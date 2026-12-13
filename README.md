@@ -1,51 +1,62 @@
-# The Happy Plate — design and backend base
+# The Happy Plate
 
-This combines your supplied Figma-exported frontend with an Express API and MongoDB recipe persistence. The original visual design and prototype interactions are retained, including the screen navigator and palette. TypeScript and Tailwind are retained because the design uses them.
+We built The Happy Plate as a team project for our COM619 DevOps module. You can browse and search for recipes without signing in. If you want to share your own, create an account and start adding recipes.
 
-## Run locally
+[Try the live app](https://ndmj-frontend.onrender.com/) · [Check the API](https://ndmj-backend.onrender.com/api/health) · [See CI results](https://github.com/Julesobadi/NDMJ/actions)
 
-1. Install Node.js 24.
-2. Open this folder in VS Code.
-3. In the terminal, run `npm install`.
-4. Ensure `backend/.env` contains `MONGODB_URI` and a private `SESSION_SECRET`, then run `npm run dev:backend`. The backend connects to MongoDB before listening.
-5. Open a second terminal in this same folder and run `npm run dev:frontend`.
-6. Open http://localhost:5173 to see the exported design.
-7. Open http://localhost:5173/api/health to verify the frontend development proxy reaches Express.
+## How it’s built
 
-## Important limits
+The frontend uses React, TypeScript and Vite. It talks to an Express API running on Node.js, with MongoDB storing the app’s data. We use GitHub Actions to run our checks, Render to host the app, and Docker Compose to make local setup easier.
 
-Email registration and login are implemented. Passwords are stored as bcrypt hashes and login sessions are stored in MongoDB. Recipe creation, editing, and deletion require that session; the backend derives recipe ownership from it rather than trusting a user ID sent by the browser. Private recipes are returned only to their owner. Likes, favourites, and comments are persisted in MongoDB. Profile and recipe photos upload to Cloudinary with the `ndmj-profile-photos` unsigned preset; the resulting recipe photo URL is saved with the recipe in MongoDB. Set a long, random `SESSION_SECRET` in `backend/.env` and keep that file private. Set `ADMIN_PASSWORD` there to bootstrap the `admin@admin.admin` admin account; the password is hashed before it is saved. The requested development password is weak and must not be used on an internet-facing deployment. Google and Facebook sign-in are placeholders.
+## Run it locally
 
-The interface also contains Google and Facebook sign-in buttons that are placeholders and are not connected to OAuth providers. Follower counts and similar prototype content should not be treated as persisted social data.
+You’ll need Node.js 24 and a development MongoDB database. Clone the repo and install the dependencies:
 
-Images load from Unsplash and fonts from Google Fonts, as in the export. An internet connection is needed for these assets. Check rights and attribution before publication.
+```bash
+git clone https://github.com/Julesobadi/NDMJ.git
+cd NDMJ
+npm ci
+```
 
-## Structure
+Create a `backend/.env` file and replace these placeholders with your development settings. Keep this file out of Git.
 
-- `frontend/src/App.tsx`: exported design and local prototype interactions.
-- `frontend/src/index.css`: fonts, colours and Tailwind styles.
-- `frontend/src/main.tsx`: React entry point.
-- `frontend/vite.config.js`: build setup and local `/api` proxy to port 3000.
-- `backend/server.js`: loads `backend/.env`, connects to MongoDB, and mounts the recipe API.
-- `backend/routes/authRoutes.js` and `backend/models/User.js`: email registration, login, and user records.
-- `backend/routes/recipeRoutes.js`: validates recipe data and provides list/create/update/delete endpoints.
-- `backend/models/Recipe.js`: MongoDB recipe schema, including the required `userId` reference.
+```dotenv
+MONGODB_URI=<development MongoDB connection string>
+SESSION_SECRET=<random local secret>
+```
 
-Use `npm run build` to build the frontend. Use `npm run check` for backend syntax. These are not full application tests. `npm start` starts only the backend; deployment and production API routing remain to configure.
+From the root of the repo, run `npm run dev:backend` in one terminal and `npm run dev:frontend` in another. Then open [http://localhost:5173](http://localhost:5173).
 
-## Run end-to-end tests
+If you’d rather use Docker, see the [Docker Compose setup](https://github.com/Julesobadi/NDMJ/pull/76).
 
-Use Node.js 24 and a dedicated test MongoDB database. The recipe tests create accounts and recipes, so do not point the backend at a shared or production database.
+## Run the tests
 
-1. Run `npm ci` from the project root.
-2. From `frontend`, run `npx cypress install` to install the Cypress browser.
-3. Set `MONGODB_URI` and `SESSION_SECRET` in `backend/.env` for the test database.
-4. Start the backend with `npm run dev:backend`.
-5. In a second terminal, start the frontend with `npm run dev --workspace frontend -- --host 127.0.0.1 --port 5174`.
-6. In a third terminal, run `npm run test:e2e:open --workspace frontend -- --config baseUrl=http://127.0.0.1:5174`.
+From the root of the repo:
 
-The Cypress specs are in `frontend/cypress/e2e`. Run them headlessly from the project root with `npm run test:e2e --workspace frontend -- --config baseUrl=http://127.0.0.1:5174`.
+```bash
+npm run lint
+npm run format:check
+npm run build
+npm test --workspace backend
+```
 
-Use npm consistently and commit package-lock.json. No secrets or node_modules are included in the ZIP. Team members can run `npm ci` for a clean installation.
+To run the browser tests, leave the frontend and API running against a test database. In a new terminal at the repo root, run:
 
-Preserve an honest record of the exported design and AI assistance and check your assessment rules before submission. Your team still needs to implement and test the assessed features and apply its chosen Apache licence.
+```bash
+cd frontend
+npx cypress run --config baseUrl=http://127.0.0.1:5173
+```
+
+The [testing report](TESTING_REPORT.md) explains what we tested, and [GitHub Actions](https://github.com/Julesobadi/NDMJ/actions) shows the results from CI.
+
+## What we worked on
+
+- **Automated testing:** We added backend authentication tests and ran Cypress in CI to check how users browse recipes and use their accounts. See the [testing report](TESTING_REPORT.md) and [Cypress CI pull request](https://github.com/Julesobadi/NDMJ/pull/63).
+- **Code quality:** We added [ESLint](eslint.config.mjs) and [Prettier](.prettierrc.json) checks to GitHub Actions so the team can catch issues before merging.
+- **Local setup:** We added [Docker Compose](compose.yaml) so teammates can start the frontend and backend together. See the [Docker setup pull request](https://github.com/Julesobadi/NDMJ/pull/76).
+- **Deployment and monitoring:** We deployed the app to Render, checked the [live API health endpoint](https://ndmj-backend.onrender.com/api/health), and used Render logs to inspect request status and response times. The [Deployments page](https://github.com/Julesobadi/NDMJ/deployments) links to the live site.
+- **Loading feedback:** We added a **Loading recipes…** message so users know the app is still working while the recipe list loads. See the [frontend pull request](https://github.com/Julesobadi/NDMJ/pull/77).
+
+## License
+
+[Apache License 2.0](LICENSE).
