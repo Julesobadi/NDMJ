@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { fallbackRecipeImage } from '../api'
 import Icon from './Icon'
@@ -15,6 +15,18 @@ export default function AuthScreen({
   const [formError, setFormError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+
+  useEffect(() => {
+    const authError = new URLSearchParams(window.location.search).get('authError')
+    if (!authError) return
+
+    const messages: Record<string, string> = {
+      social_login_failed: 'Social login was cancelled or could not be completed.',
+      session_failed: 'Signed in successfully, but the session could not be created.',
+    }
+    setFormError(messages[authError] || 'Authentication failed.')
+    window.history.replaceState({}, '', window.location.pathname)
+  }, [])
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -111,11 +123,21 @@ export default function AuthScreen({
               : "Create an account and save what inspires you."}
           </div>
           <div className="mt-7 grid grid-cols-2 gap-3">
-            <Button variant="secondary" disabled className="w-full">
+            <Button
+              type="button"
+              variant="secondary"
+              className="w-full"
+              onClick={() => { window.location.assign('/api/auth/google') }}
+            >
               <span className="grid size-5 place-items-center rounded-full bg-white font-bold text-blue-600">G</span>
               Google
             </Button>
-            <Button variant="secondary" disabled className="w-full">
+            <Button
+              type="button"
+              variant="secondary"
+              className="w-full"
+              onClick={() => { window.location.assign('/api/auth/facebook') }}
+            >
               <span className="grid size-5 place-items-center rounded-full bg-blue-600 font-serif font-bold text-white">f</span>
               Facebook
             </Button>

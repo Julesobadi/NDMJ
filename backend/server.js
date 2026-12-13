@@ -5,6 +5,7 @@ import express from 'express'
 import session from 'express-session'
 import mongoose from 'mongoose'
 import { fileURLToPath } from 'node:url'
+import passport from 'passport'
 import User from './models/User.js'
 import recipeRoutes from './routes/recipeRoutes.js'
 import authRoutes from './routes/authRoutes.js'
@@ -98,6 +99,7 @@ async function start() {
       },
     }),
   )
+  app.use(passport.initialize())
   app.use('/api/auth', authRoutes)
   app.use('/api/admin', adminRoutes)
   app.use('/api/recipes', recipeRoutes)

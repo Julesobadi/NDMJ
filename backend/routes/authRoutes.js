@@ -1,9 +1,203 @@
 import express from 'express'
 import bcrypt from 'bcryptjs'
+import dotenv from 'dotenv'
+import passport from 'passport'
+import { Strategy as GoogleStrategy } from 'passport-google-oauth20'
+import { Strategy as FacebookStrategy } from 'passport-facebook'
 import User from '../models/User.js'
 import authGuard from '../../middleware/auth.mjs'
+import { fileURLToPath } from 'node:url'
 
 const router = express.Router()
+
+dotenv.config({ path: fileURLToPath(new URL('../.env', import.meta.url)) })
+
+const callbackBaseUrl =
+  process.env.OAUTH_CALLBACK_URL || 'http://localhost:3000/api/auth'
+const frontendUrl =
+  process.env.FRONTEND_URL || 'http://localhost:5173'
+const googleConfigured = Boolean(
+  process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET,
+)
+const facebookConfigured = Boolean(
+  process.env.FACEBOOK_APP_ID && process.env.FACEBOOK_APP_SECRET,
+)
+
+async function findOrCreateSocialUser({
+  provider,
+  providerId,
+  email,
+  name,
+  profilePictureUrl,
+}) {
+  if (!providerId) {
+    throw new Error('The social provider did not return a user ID.')
+  }
+  if (!email) {
+    throw new Error('A social account email is required.')
+  }
+
+  const cleanEmail = email.trim().toLowerCase()
+  const providerField = provider === 'google' ? 'googleId' : 'facebookId'
+
+  let user = await User.findOne({
+    $or: [{ [providerField]: providerId }, { email: cleanEmail }],
+  })
+
+  if (!user) {
+    user = await User.create({
+      name: name?.trim() || cleanEmail.split('@')[0],
+      email: cleanEmail,
+      [providerField]: providerId,
+      profilePictureUrl: profilePictureUrl || '',
+    })
+  } else {
+    const updates = {
+      [providerField]: providerId,
+    }
+    if (!user.profilePictureUrl && profilePictureUrl) {
+      updates.profilePictureUrl = profilePictureUrl
+    }
+    await User.updateOne({ _id: user._id }, { $set: updates })
+  }
+
+  return user
+}
+
+function enterSocialSession(req, res) {
+  req.session.regenerate((regenerateError) => {
+    if (regenerateError) {
+      console.error('Social login session failed:', regenerateError.message)
+      return res.redirect(`${frontendUrl}/?authError=session_failed`)
+    }
+
+    req.session.user = {
+      id: req.user._id.toString(),
+      name: req.user.name,
+      email: req.user.email,
+      role: req.user.role,
+    }
+
+    req.session.save((saveError) => {
+      if (saveError) {
+        console.error('Social login session failed:', saveError.message)
+        return res.redirect(`${frontendUrl}/?authError=session_failed`)
+      }
+      return res.redirect(`${frontendUrl}/`)
+    })
+  })
+}
+
+if (googleConfigured) {
+  passport.use(
+    new GoogleStrategy(
+      {
+        clientID: process.env.GOOGLE_CLIENT_ID,
+        clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+        callbackURL: `${callbackBaseUrl}/google/callback`,
+      },
+      async (_accessToken, _refreshToken, profile, done) => {
+        try {
+          const email = profile.emails?.[0]?.value
+          const user = await findOrCreateSocialUser({
+            provider: 'google',
+            providerId: profile.id,
+            email,
+            name: profile.displayName,
+            profilePictureUrl: profile.photos?.[0]?.value,
+          })
+          done(null, user)
+        } catch (error) {
+          done(error)
+        }
+      },
+    ),
+  )
+}
+
+if (facebookConfigured) {
+  passport.use(
+    new FacebookStrategy(
+      {
+        clientID: process.env.FACEBOOK_APP_ID,
+        clientSecret: process.env.FACEBOOK_APP_SECRET,
+        callbackURL: `${callbackBaseUrl}/facebook/callback`,
+        profileFields: ['id', 'displayName', 'emails', 'photos'],
+      },
+      async (_accessToken, _refreshToken, profile, done) => {
+        try {
+          const email = profile.emails?.[0]?.value
+          const user = await findOrCreateSocialUser({
+            provider: 'facebook',
+            providerId: profile.id,
+            email,
+            name: profile.displayName,
+            profilePictureUrl: profile.photos?.[0]?.value,
+          })
+          done(null, user)
+        } catch (error) {
+          done(error)
+        }
+      },
+    ),
+  )
+}
+
+router.get('/google', (req, res, next) => {
+  if (!googleConfigured) {
+    return res.status(503).json({
+      error: 'Google login is not configured.',
+    })
+  }
+  return passport.authenticate('google', {
+    scope: ['profile', 'email'],
+    session: false,
+  })(req, res, next)
+})
+
+router.get(
+  '/google/callback',
+  (req, res, next) => {
+    if (!googleConfigured) {
+      return res.status(503).json({
+        error: 'Google login is not configured.',
+      })
+    }
+    return passport.authenticate('google', {
+      session: false,
+      failureRedirect: `${frontendUrl}/?authError=social_login_failed`,
+    })(req, res, next)
+  },
+  enterSocialSession,
+)
+
+router.get('/facebook', (req, res, next) => {
+  if (!facebookConfigured) {
+    return res.status(503).json({
+      error: 'Facebook login is not configured.',
+    })
+  }
+  return passport.authenticate('facebook', {
+    scope: ['email'],
+    session: false,
+  })(req, res, next)
+})
+
+router.get(
+  '/facebook/callback',
+  (req, res, next) => {
+    if (!facebookConfigured) {
+      return res.status(503).json({
+        error: 'Facebook login is not configured.',
+      })
+    }
+    return passport.authenticate('facebook', {
+      session: false,
+      failureRedirect: `${frontendUrl}/?authError=social_login_failed`,
+    })(req, res, next)
+  },
+  enterSocialSession,
+)
 
 router.post('/register', async (req, res) => {
   try {
@@ -82,7 +276,7 @@ router.post('/login', async (req, res) => {
       email: email.trim().toLowerCase(),
     }).select('+passwordHash')
 
-    if (!user || !await bcrypt.compare(password, user.passwordHash)) {
+    if (!user || !user.passwordHash || !await bcrypt.compare(password, user.passwordHash)) {
       return res.status(401).json({
         error: 'Email or password is incorrect.',
       })

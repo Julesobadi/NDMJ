@@ -15,6 +15,18 @@ app.use(session({
 app.use('/api/auth', authRoutes)
 
 describe('Protected profile API', () => {
+  it('reports that Google login is not configured', async () => {
+    const response = await request(app).get('/api/auth/google')
+
+    expect(response.status).toBe(503)
+  })
+
+  it('reports that Facebook login is not configured', async () => {
+    const response = await request(app).get('/api/auth/facebook')
+
+    expect(response.status).toBe(503)
+  })
+
   it('rejects a logged-out request with HTTP 401', async () => {
     const response = await request(app)
       .get('/api/auth/profile')
