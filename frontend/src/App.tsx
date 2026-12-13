@@ -19,6 +19,10 @@ export default function App() {
     "signedOut" | "member" | "guest" | "admin"
   >("guest")
 
+  const [recipeLoadStatus, setRecipeLoadStatus] = useState<
+  'loading' | 'ready' | 'error'
+>('loading')
+
   const [currentUserId, setCurrentUserId] = useState<string | null>(null)
   const [currentUserName, setCurrentUserName] = useState<string | null>(null)
   const [currentUserPhoto, setCurrentUserPhoto] = useState('')
@@ -147,7 +151,7 @@ export default function App() {
 
   useEffect(() => {
     let active = true
-
+    setRecipeLoadStatus('loading')
     apiRequest<{ recipes: ApiRecipe[] }>('/recipes')
       .then(({ recipes: savedRecipes }) => {
         if (active) {
@@ -162,11 +166,13 @@ export default function App() {
             savedRecipes.find((apiRecipe) => apiRecipe._id === recipe.id)?.savedBy?.includes(currentUserId ?? '')
           ).map((recipe) => recipe.id))
           setRecipeError(null)
+          setRecipeLoadStatus('ready')
         }
       })
       .catch((error: unknown) => {
         if (active) {
           setRecipeError(error instanceof Error ? error.message : 'Could not load saved recipes')
+          setRecipeLoadStatus('error')
         }
       })
 
@@ -672,7 +678,19 @@ if (viewer === "admin") {
             ))}
           </div>
 
-          {shown.length ? (
+          {recipeLoadStatus === 'loading' ? (
+  <p role="status" className="mt-10 py-16 text-center text-[var(--subtle)]">
+    <span
+      aria-hidden="true"
+      className="mr-2 inline-block size-4 animate-spin rounded-full border-2 border-current border-r-transparent align-middle motion-reduce:animate-none"
+    />
+    Loading recipes…
+  </p>
+) : recipeLoadStatus === 'error' ? (
+  <p className="mt-10 py-16 text-center text-[var(--subtle)]">
+    Couldn’t load recipes. Refresh the page to try again.
+  </p>
+) : shown.length ? (
             <div className="mt-7 grid gap-6 md:grid-cols-2 xl:grid-cols-3">
               {shown.map((recipe) => (
                 <RecipeCard
