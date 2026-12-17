@@ -96,8 +96,8 @@ router.get('/', async (req, res) => {
       ? { $or: [{ visibility: 'public' }, { userId }] }
       : { visibility: 'public' }
     const recipes = await Recipe.find(filter)
-      .populate('userId', 'name')
-      .populate('comments.userId', 'name')
+      .populate('userId', 'name profilePictureUrl')
+      .populate('comments.userId', 'name profilePictureUrl')
       .sort({ createdAt: -1 })
       .limit(100)
     return res.json({ recipes })
@@ -117,8 +117,8 @@ router.post('/', authGuard, async (req, res) => {
   try {
     const recipe = await Recipe.create({ ...result.value, userId })
     await recipe.populate([
-      { path: 'userId', select: 'name' },
-      { path: 'comments.userId', select: 'name' },
+      { path: 'userId', select: 'name profilePictureUrl' },
+      { path: 'comments.userId', select: 'name profilePictureUrl' },
     ])
     return res.status(201).json({ recipe })
   } catch (error) {
@@ -147,8 +147,8 @@ router.put('/:id', authGuard, async (req, res) => {
       result.value,
       { new: true, runValidators: true },
     ).populate([
-      { path: 'userId', select: 'name' },
-      { path: 'comments.userId', select: 'name' },
+      { path: 'userId', select: 'name profilePictureUrl' },
+      { path: 'comments.userId', select: 'name profilePictureUrl' },
     ])
     if (!recipe) {
       return res.status(404).json({ message: 'Recipe not found for this user' })
@@ -256,6 +256,7 @@ router.post('/:id/comments', authGuard, async (req, res) => {
       comment: {
         ...comment.toObject(),
         authorName: req.session.user.name,
+        authorProfilePictureUrl: req.session.user.profilePictureUrl || '',
       },
     })
   } catch (error) {

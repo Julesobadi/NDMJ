@@ -171,17 +171,18 @@ export default function ProfileDialog({
       }}
     >
       <div className="flex flex-col items-center">
-        <div className="relative grid size-24 place-items-center rounded-full bg-[var(--sage)] text-2xl font-bold">
-          {profile?.profilePictureUrl ? (
-  <img
-    src={profile.profilePictureUrl}
-    alt="Your profile"
-    className="size-full rounded-full object-cover"
-  />
-) : (
-  initials
-)}
-
+        <div className="relative size-24 shrink-0">
+          <div className="grid size-full aspect-square place-items-center overflow-hidden rounded-full bg-[var(--sage)] text-2xl font-bold">
+            {profile?.profilePictureUrl ? (
+              <img
+                src={profile.profilePictureUrl}
+                alt="Your profile"
+                className="block size-full object-cover"
+              />
+            ) : (
+              initials
+            )}
+          </div>
           <IconButton
             icon="upload"
             label="Update profile photo"

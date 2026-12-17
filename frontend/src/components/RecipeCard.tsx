@@ -72,8 +72,16 @@ export default function RecipeCard({
         </div>
         <div className="mt-5 flex items-center justify-between border-t border-[var(--line)] pt-4">
           <div className="flex items-center gap-2.5">
-            <span className="grid size-8 place-items-center rounded-full bg-[var(--muted)] text-xs font-bold">
-              {recipe.initials}
+            <span className="grid size-8 shrink-0 aspect-square place-items-center overflow-hidden rounded-full bg-[var(--muted)] text-xs font-bold">
+              {recipe.authorProfilePictureUrl ? (
+                <img
+                  src={recipe.authorProfilePictureUrl}
+                  alt={`${recipe.author}'s profile`}
+                  className="block size-full object-cover"
+                />
+              ) : (
+                recipe.initials
+              )}
             </span>
             <span className="text-sm font-medium">{recipe.author}</span>
           </div>

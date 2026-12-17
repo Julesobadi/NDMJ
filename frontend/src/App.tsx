@@ -3,7 +3,7 @@ import RecipeReviews from './components/dialogs/RecipeReviews'
 import RecipeEditor from './components/dialogs/RecipeEditor'
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
-import type { Ingredient, Recipe, PreviewScreen } from './types'
+import type { Ingredient, Recipe, RecipeComment, PreviewScreen } from './types'
 import { apiRequest, toUiRecipe } from './api'
 import type { ApiRecipe } from './api'
 import Icon from './components/Icon'
@@ -44,6 +44,7 @@ export default function App() {
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null)
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null)
   const [draftCommentText, setDraftCommentText] = useState('')
+  const [commentSubmitting, setCommentSubmitting] = useState(false)
   const [rating, setRating] = useState(5)
   const [ingredients, setIngredients] = useState<Ingredient[]>([
     { name: "", amount: "", unit: "g" },
@@ -418,38 +419,84 @@ if (viewer === "admin") {
   }
 
   const postComment = async () => {
-    if (!selectedRecipe || typeof selectedRecipe.id !== 'string' || !draftCommentText.trim()) return
+    const text = draftCommentText.trim()
+    if (
+      !selectedRecipe ||
+      typeof selectedRecipe.id !== 'string' ||
+      !text ||
+      commentSubmitting
+    ) return
+
+    const recipeId = selectedRecipe.id
+    const temporaryId = `pending-${Date.now()}`
+    const pendingComment: RecipeComment = {
+      id: temporaryId,
+      userId: currentUserId ?? '',
+      authorName: currentUserName || 'You',
+      authorProfilePictureUrl: currentUserPhoto,
+      text,
+      rating,
+    }
+
+    setRecipeError(null)
+    setCommentSubmitting(true)
+    setSelectedRecipe((current) => current && current.id === recipeId ? {
+      ...current,
+      comments: current.comments + 1,
+      commentsList: [...(current.commentsList ?? []), pendingComment],
+    } : current)
+    setItems((current) => current.map((item) => item.id === recipeId ? {
+      ...item,
+      comments: item.comments + 1,
+      commentsList: [...(item.commentsList ?? []), pendingComment],
+    } : item))
+    setDraftCommentText('')
+    setRating(5)
+
     try {
-      const result = await apiRequest<{ comment: { _id: string; userId: string; authorName?: string; text: string; rating: number; createdAt?: string; updatedAt?: string } }>(
-        `/recipes/${selectedRecipe.id}/comments`,
+      const result = await apiRequest<{ comment: { _id: string; userId: string; authorName?: string; authorProfilePictureUrl?: string; text: string; rating: number; createdAt?: string; updatedAt?: string } }>(
+        `/recipes/${recipeId}/comments`,
         {
           method: 'POST',
-          body: JSON.stringify({ text: draftCommentText, rating }),
+          body: JSON.stringify({ text, rating }),
         },
       )
       const comment = {
         id: result.comment._id,
         userId: result.comment.userId,
         authorName: result.comment.authorName,
+        authorProfilePictureUrl: result.comment.authorProfilePictureUrl || currentUserPhoto,
         text: result.comment.text,
         rating: result.comment.rating,
         createdAt: result.comment.createdAt,
         updatedAt: result.comment.updatedAt,
       }
-      setSelectedRecipe((current) => current ? {
+      setSelectedRecipe((current) => current && current.id === recipeId ? {
         ...current,
-        comments: current.comments + 1,
-        commentsList: [...(current.commentsList ?? []), comment],
+        commentsList: (current.commentsList ?? []).map((existing) =>
+          existing.id === temporaryId ? comment : existing),
       } : current)
-      setItems((current) => current.map((item) => item.id === selectedRecipe.id ? {
+      setItems((current) => current.map((item) => item.id === recipeId ? {
         ...item,
-        comments: item.comments + 1,
-        commentsList: [...(item.commentsList ?? []), comment],
+        commentsList: (item.commentsList ?? []).map((existing) =>
+          existing.id === temporaryId ? comment : existing),
       } : item))
-      setDraftCommentText('')
-      setRating(5)
     } catch (error) {
+      setDraftCommentText(text)
+      setRating(rating)
+      setSelectedRecipe((current) => current && current.id === recipeId ? {
+        ...current,
+        comments: Math.max(0, current.comments - 1),
+        commentsList: (current.commentsList ?? []).filter((comment) => comment.id !== temporaryId),
+      } : current)
+      setItems((current) => current.map((item) => item.id === recipeId ? {
+        ...item,
+        comments: Math.max(0, item.comments - 1),
+        commentsList: (item.commentsList ?? []).filter((comment) => comment.id !== temporaryId),
+      } : item))
       setRecipeError(error instanceof Error ? error.message : 'Could not post comment')
+    } finally {
+      setCommentSubmitting(false)
     }
   }
 
@@ -467,6 +514,7 @@ if (viewer === "admin") {
         id: commentId,
         userId: currentUserId ?? '',
         authorName: currentUserName || 'You',
+        authorProfilePictureUrl: currentUserPhoto,
         text: draftCommentText,
         rating,
       }
@@ -582,13 +630,13 @@ if (viewer === "admin") {
                     setPreviewScreen("profile")
                   }}
                   aria-label="Open profile"
-                  className="grid size-11 shrink-0 place-items-center rounded-full bg-[var(--sage)] text-sm font-bold text-stone-800 ring-2 ring-[var(--paper)]"
+                  className="grid size-11 shrink-0 aspect-square place-items-center overflow-hidden rounded-full bg-[var(--sage)] text-sm font-bold text-stone-800 ring-2 ring-[var(--paper)]"
                 >
                   {currentUserPhoto ? (
                     <img
                       src={currentUserPhoto}
                       alt="Your profile"
-                      className="size-full rounded-full object-cover"
+                      className="block size-full object-cover"
                     />
                   ) : (
                     (currentUserName ?? '')
@@ -624,12 +672,6 @@ if (viewer === "admin") {
                 </p>
               )}
             </div>
-            <div className="flex items-center gap-3">
-              <IconButton icon="sliders" label="Filter recipes" />
-              <span className="text-sm text-[var(--subtle)]">
-                {shown.length} recipes
-              </span>
-            </div>
           </div>
 
           {featuredRecipe && (
@@ -644,38 +686,56 @@ if (viewer === "admin") {
             </section>
           )}
 
-          <nav className="mt-10 flex gap-2 overflow-x-auto pb-3">
-            {(isGuest
-              ? ["All recipes", "Breakfast", "Lunch", "Dinner", "Snack"]
-              : [
-                  "All recipes",
-                  "Favorites",
-                  "Liked",
-                  "Breakfast",
-                  "Lunch",
-                  "Dinner",
-                  "Snack",
-                  "Own recipes",
-                ]
-            ).map((item) => (
-              <button
-                key={item}
-                onClick={() => setCategory(item)}
-                className={`shrink-0 rounded-full px-5 py-2.5 text-sm font-semibold transition ${
-                  category === item
-                    ? "bg-[var(--ink)] text-[var(--paper)]"
-                    : "border border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--muted)]"
-                }`}
-              >
-                {item}
-              </button>
-            ))}
-          </nav>
-          <div className="mt-3 flex items-center gap-2 overflow-x-auto pb-2">
-            <span className="mr-1 flex shrink-0 items-center gap-2 text-sm font-semibold text-[var(--subtle)]"><Icon name="clock" size={17} />Cooking time</span>
-            {["Any time", "Under 20 min", "20–45 min", "1 hour+"].map((time) => (
-              <button key={time} onClick={() => setTimeFilter(time)} className={`shrink-0 rounded-full px-4 py-2 text-xs font-semibold transition ${timeFilter === time ? "bg-[var(--accent)] text-white" : "bg-[var(--muted)] text-[var(--subtle)] hover:text-[var(--ink)]"}`}>{time}</button>
-            ))}
+          <div className="mt-10 flex items-center gap-3">
+            <nav className="flex min-w-0 flex-1 gap-2 overflow-x-auto">
+              {(isGuest
+                ? ["All recipes", "Breakfast", "Lunch", "Dinner", "Snack"]
+                : [
+                    "All recipes",
+                    "Favorites",
+                    "Liked",
+                    "Breakfast",
+                    "Lunch",
+                    "Dinner",
+                    "Snack",
+                    "Own recipes",
+                  ]
+              ).map((item) => (
+                <button
+                  key={item}
+                  onClick={() => setCategory(item)}
+                  className={`shrink-0 rounded-full px-5 py-2.5 text-sm font-semibold transition ${
+                    category === item
+                      ? "bg-[var(--ink)] text-[var(--paper)]"
+                      : "border border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--muted)]"
+                  }`}
+                >
+                  {item}
+                </button>
+              ))}
+            </nav>
+            <div className="flex shrink-0 items-center gap-3">
+              <IconButton
+                icon="sliders"
+                label="Reset filters"
+                onClick={() => {
+                  setCategory("All recipes")
+                  setTimeFilter("Any time")
+                  setQuery("")
+                }}
+              />
+              <span className="text-sm text-[var(--subtle)]">
+                {shown.length} recipes
+              </span>
+            </div>
+          </div>
+          <div className="mt-3 flex items-center gap-3 pb-2">
+            <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto">
+              <span className="mr-1 flex shrink-0 items-center gap-2 text-sm font-semibold text-[var(--subtle)]"><Icon name="clock" size={17} />Cooking time</span>
+              {["Any time", "Under 20 min", "20–45 min", "1 hour+"].map((time) => (
+                <button key={time} onClick={() => setTimeFilter(time)} className={`shrink-0 rounded-full px-4 py-2 text-xs font-semibold transition ${timeFilter === time ? "bg-[var(--accent)] text-white" : "bg-[var(--muted)] text-[var(--subtle)] hover:text-[var(--ink)]"}`}>{time}</button>
+              ))}
+            </div>
           </div>
 
           {recipeLoadStatus === 'loading' ? (
@@ -759,12 +819,14 @@ if (viewer === "admin") {
           setPreviewScreen={setPreviewScreen}
           comments={selectedRecipe?.commentsList ?? []}
           currentUserId={currentUserId}
+          error={recipeError}
           draftText={draftCommentText}
           setDraftText={setDraftCommentText}
           editingCommentId={editingCommentId}
           setEditingCommentId={setEditingCommentId}
           rating={rating}
           setRating={setRating}
+          commentSubmitting={commentSubmitting}
           onPost={() => { void postComment() }}
           onUpdate={(commentId) => { void updateComment(commentId) }}
           onDelete={(commentId) => { void deleteComment(commentId) }}
