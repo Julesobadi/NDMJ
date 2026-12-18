@@ -55,8 +55,8 @@ We created a dedicated read-only admin account for assessment. To test it,
 open [The Happy Plate](https://ndmj-frontend.onrender.com/), sign in and open
 the admin dashboard. Check that the recipe, user and review totals load.
 
-- **Assessment email:** [Insert assessment account email]
-- **Password:** Provided separately to the assessor.
+Admin login email: admin@admin.admin
+Password: admin1234
 
 ## What we worked on
 
