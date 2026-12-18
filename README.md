@@ -49,6 +49,15 @@ npx cypress run --config baseUrl=http://127.0.0.1:5173
 
 The [testing report](TESTING_REPORT.md) explains what we tested, and [GitHub Actions](https://github.com/Julesobadi/NDMJ/actions) shows the results from CI.
 
+## Admin dashboard — assessment access
+
+We created a dedicated read-only admin account for assessment. To test it,
+open [The Happy Plate](https://ndmj-frontend.onrender.com/), sign in and open
+the admin dashboard. Check that the recipe, user and review totals load.
+
+- **Assessment email:** [Insert assessment account email]
+- **Password:** Provided separately to the assessor.
+
 ## What we worked on
 
 - **Automated testing:** We added backend authentication tests and ran Cypress in CI to check how users browse recipes and use their accounts. See the [testing report](TESTING_REPORT.md) and [Cypress CI pull request](https://github.com/Julesobadi/NDMJ/pull/63).
